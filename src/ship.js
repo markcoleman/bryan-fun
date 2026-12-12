@@ -1,3 +1,4 @@
+import { fixtureCollision } from "./venue-layouts.js";
 import { restoreParty } from "./tipsy.js";
 // Each row is a bow-to-stern section. Paired entries face each other.
 // Anchors in pixels on the supplied 2021 diagrams, before any display scaling.
@@ -232,6 +233,17 @@ export const inLobby = (p) => p.x < -215;
 export const adjacentDeck = (deck, direction) =>
   decks[decks.indexOf(deck) + direction];
 export const roomDepth = (s, p) => (s.facing * (77 - p.y)) / 10 - 2;
+// Height of the water at a walking position. Pool-local coordinates are metres.
+export function swimSurface(stop, x, y) {
+  const u = (x - stop.x) / 20;
+  const depth = (stop.facing * (77 - y)) / 10 - 2;
+  if (stop.type !== "pool") return null;
+  if (stop.name === "Whirlpool")
+    return (u / 3.2) ** 2 + ((depth - 4.5) / 2.58) ** 2 < 1 ? 0.621 : null;
+  const cornerX = Math.max(0, Math.abs(u) - (11.55 / 2 - 1.35));
+  const cornerZ = Math.max(0, Math.abs(depth - 3.7) - (7.42 / 2 - 1.35));
+  return cornerX * cornerX + cornerZ * cornerZ < 1.35 ** 2 ? 0.153 : null;
+}
 export function obstructed(deck, x, y, openDoor) {
   if (x < -340 || x > deck.stops.at(-1).x + 190) return true;
   if (x < -204) return Math.abs(y - 77) > 44;
@@ -239,6 +251,31 @@ export function obstructed(deck, x, y, openDoor) {
   const u = (s.facing * (x - s.x)) / 20,
     v = (s.facing * (y - 77)) / 10 + 2,
     a = Math.abs(u);
+  // The displayed convertible is shared by the two facing stops in this row.
+  if (
+    deck.number === 5 &&
+    deck.sections[s.x / 430][0].name === "Café Promenade"
+  ) {
+    const dx = (x - s.x) / 20 - 3.1,
+      dz = (y - 77) / 10 - 2.75;
+    if (
+      Math.abs(dx * Math.cos(0.22) + dz * Math.sin(0.22)) < 2.48 &&
+      Math.abs(dz * Math.cos(0.22) - dx * Math.sin(0.22)) < 1.12
+    )
+      return true;
+  }
+  if (s.name === "AquaTheater") {
+    const width = Math.abs((y - 77) / 10);
+    // Center steps and two side aisles between the curved benches.
+    const radius = Math.hypot(width / 1.67, 6.7 - (x - s.x) / 20);
+    return (
+      width > 0.45 &&
+      Math.abs(width - 3.6) > 0.53 &&
+      width < 8.8 &&
+      radius > 4.78 &&
+      radius < 7.18
+    );
+  }
   if (s.name === "Central Park") return Math.abs(y - 77) > 16;
   if (s.name === "Ultimate Abyss exit")
     return (
@@ -263,8 +300,23 @@ export function obstructed(deck, x, y, openDoor) {
   if (v > 1) return false;
   if (a > 9.45 && Math.abs(v + 0.97) < 0.52) return true;
   if (a > 8.2 && a < 9.85 && Math.abs(v + 6.2) < 1.1) return true;
+  const fixture = fixtureCollision(s.name, u, -v);
+  if (fixture !== undefined) return fixture;
   switch (s.type) {
     case "pool":
+      if (s.name === "Whirlpool")
+        return a > 5.75 && a < 8.05 && v < -0.3 && v > -5.23;
+      if (
+        s.name === "Splashaway Bay" &&
+        (u - 1.57) ** 2 + (v + 5.4) ** 2 < 1.35 ** 2
+      )
+        return true;
+      if (
+        (s.name === "Main Pool" || s.name === "Beach Pool") &&
+        ((v < -7.14 && a < 6.76) ||
+          (a > 4.81 && a < 7.49 && v < -7.04 && v > -9.3))
+      )
+        return true;
       return a > 5.9 && a < 9.1 && v < -0.25 && v > -6;
     case "sport":
       if (["Rock Climbing Wall", "Wonder Playscape"].includes(s.name))

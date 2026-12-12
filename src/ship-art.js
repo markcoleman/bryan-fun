@@ -1,4 +1,28 @@
-import * as T from "../node_modules/three/build/three.module.min.js";
+import {
+  furnishGalleryVenue,
+  galleryVenues,
+  poolScreen,
+  vueBar,
+  windjammer,
+  livingWall,
+  limeBar,
+  promenade,
+  cafeFront,
+  robotBar,
+  diningRoom,
+  aquaTheater,
+} from "./venues.js";
+import {
+  landmark,
+  loadLandmarks,
+  passingGuest,
+  poolResort,
+  whirlpool,
+  boardwalkRide,
+  animateRide,
+  rideSeat,
+} from "./landmarks.js";
+import * as T from "three";
 import {
   addBulbs,
   illuminate,
@@ -7,7 +31,7 @@ import {
   footShadow,
 } from "./ship-light.js";
 import { gait } from "./tipsy.js";
-import { obstructed, roomDepth } from "./ship.js";
+import { obstructed, roomDepth, swimSurface, nearby } from "./ship.js";
 const white = 0xfff8e4,
   navy = 0x142f4e,
   coral = 0xfa5147,
@@ -263,6 +287,18 @@ function person(parent, id) {
   return { g, limbs, shadow, cheeks, prop, glass, mic };
 }
 // Batch static geometry by primitive, with an instance color for each part.
+const repeatedFurniture = new Set([
+  "SunSling",
+  "SlingChair",
+  "PoolPetals",
+  "DeckGuest",
+  "Casita",
+  "ResortPalm",
+  "ParkTree",
+  "Bromeliad",
+  "CafeChair",
+  "BakeryCase",
+]);
 function batch(root, shadows = true) {
   root.updateWorldMatrix(true, true);
   const inverse = root.matrixWorld.clone().invert();
@@ -275,23 +311,29 @@ function batch(root, shadows = true) {
     lights.push(v.toArray().concat(o.userData.glow));
   });
   addBulbs(root, lights);
-  for (const primitive of [cube, sphere, tube]) {
-    const objects = [];
-    root.traverse((o) => {
-      if (o.geometry === primitive && o.castShadow) objects.push(o);
-    });
-    if (!objects.length) continue;
+  const batches = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.castShadow) return;
+    if (
+      ![cube, sphere, tube].includes(o.geometry) &&
+      !repeatedFurniture.has(o.geometry.name)
+    )
+      return;
+    if (!batches.has(o.geometry)) batches.set(o.geometry, []);
+    batches.get(o.geometry).push(o);
+  });
+  for (const [primitive, objects] of batches) {
+    const painted = primitive.userData.landmark;
+    if (painted && objects.length === 1) continue;
     const instances = new T.InstancedMesh(
       primitive,
-      new T.MeshLambertMaterial(),
+      painted ? objects[0].material : new T.MeshLambertMaterial(),
       objects.length,
     );
+    const matrix = new T.Matrix4();
     objects.forEach((o, i) => {
-      instances.setMatrixAt(
-        i,
-        new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld),
-      );
-      instances.setColorAt(i, o.material.color);
+      instances.setMatrixAt(i, matrix.multiplyMatrices(inverse, o.matrixWorld));
+      if (!painted) instances.setColorAt(i, o.material.color);
       o.removeFromParent();
     });
     instances.castShadow = instances.receiveShadow = shadows;
@@ -351,102 +393,54 @@ function courtyard(section, s) {
       }
     }
     if (park) {
+      if (s.name === "Central Park" || s.name === "Park Café")
+        livingWall(g, { box }, 0, -8.55);
       for (let j = -5; j <= 5; j++) {
         const x = j * 1.92,
-          z = -2.64 - 0.52 * cos(j * 0.8);
-        box(0xbb9169, x, 0.18, z, 1.95, 0.36, 1.16);
-        for (let k = 0; k < 4; k++) {
+          z = -3.1 - 0.46 * cos(j * 0.75 + s.x / 430);
+        box(0xc6ab86, x, 0.18, z, 1.97, 0.35, 1.32);
+        landmark(g, "Bromeliad", x + 0.53, 0.38, z + 0.49, j * 1.7, 1.27);
+        for (let k = 0; k < 5; k++) {
+          const dx = x - 0.8 + k * 0.4,
+            dz = z + 0.23 * sin(k * 3 + j);
           mesh(
             g,
             sphere,
-            k % 2 ? 0x63ac38 : 0x17764b,
-            x - 0.74 + k * 0.49,
-            0.58,
-            z + 0.22 * sin(j + k),
-            0.51,
-            0.35 + 0.26 * cos(k + j),
-            0.51,
+            [0x467c47, 0x779442, 0x397655][k % 3],
+            dx,
+            0.46,
+            dz,
+            0.46,
+            0.28 + 0.07 * cos(k),
+            0.46,
           );
-          mesh(
-            g,
-            sphere,
-            k % 2 ? coral : gold,
-            x - 0.74 + k * 0.49,
-            0.89,
-            z + 0.22 * sin(j + k),
-            0.11,
-            0.11,
-            0.11,
-          );
-        }
-        for (let leaf = 0; leaf < 12; leaf++) {
-          const angle = leaf * 2.4 + j;
-          const stem = mesh(
-            g,
-            sphere,
-            [0x237347, 0x8abc40, 0x3f963d][leaf % 3],
-            x + 0.81 * sin(angle),
-            0.68 + 0.19 * cos(angle * 3),
-            z + 0.42 * cos(angle),
-            0.12,
-            0.35,
-            0.09,
-          );
-          stem.rotation.z = sin(angle) * 0.88;
-          if (leaf % 4 === 0) {
-            const dx = x + 0.81 * sin(angle),
-              dz = z + 0.42 * cos(angle);
-            for (let i = 0; i < 5; i++)
+          if ((j + k) % 3 === 0)
+            for (let f = 0; f < 4; f++)
               mesh(
                 g,
                 sphere,
-                j % 2 ? 0xf85e84 : 0xfff1ce,
-                dx + 0.079 * sin(i * 1.257),
-                1 + 0.077 * cos(i * 1.257),
-                dz + 0.13,
-                0.062,
-                0.062,
-                0.039,
+                k % 2 ? 0xeb655d : 0xecb6b3,
+                dx + 0.17 * cos(f * 2),
+                0.73 + 0.04 * sin(f),
+                dz + 0.17 * sin(f * 2),
+                0.085,
+                0.08,
+                0.096,
               );
-            mesh(g, sphere, gold, dx, 1, dz + 0.17, 0.056, 0.056, 0.035);
-          }
         }
-        if (j % 2 === 0) {
-          box(navy, x, 0.31, z + 0.61, 0.17, 0.66, 0.17);
-          glow(box(0xffedb4, x, 0.69, z + 0.61, 0.21, 0.23, 0.21), 1.18);
-          box(navy, x, 0.84, z + 0.61, 0.24, 0.05, 0.24);
-        }
-        if (j % 3 === 0) {
-          box(wood, x, 2.3, z, 0.18, 4.6, 0.18);
-          for (let k = 0; k < 36; k++) {
-            const angle = k * 1.23;
-            glow(
-              mesh(
-                g,
-                sphere,
-                0xffef92,
-                x + 0.146 * sin(angle),
-                0.83 + 0.095 * k,
-                z + 0.146 * cos(angle),
-                0.036,
-                0.04,
-                0.036,
-              ),
-              0.62,
-            );
-          }
-          for (let k = 0; k < 6; k++)
-            mesh(
-              g,
-              sphere,
-              k % 2 ? 0x498635 : 0x80b747,
-              x + cos(k),
-              4.27 + sin(k * 5) * 0.42,
-              z + sin(k),
-              1.23,
-              0.83,
-              1.14,
-            );
+        if (j % 3 === 0)
+          landmark(
+            g,
+            "ParkTree",
+            x,
+            0.31,
+            z,
+            j * 0.91 + s.x,
+            0.88 + 0.13 * cos(j + s.x),
+          );
+        if (j % 3 === 1) {
+          box(0x43504a, x, 0.38, z + 0.68, 0.11, 0.76, 0.11);
+          glow(box(0xffe09a, x, 0.76, z + 0.68, 0.16, 0.16, 0.16), 1.2);
         }
       }
     }
@@ -642,98 +636,8 @@ function courtyard(section, s) {
     sign(g, "Wonder of the Seas", 0, 19.72, 2.12, 13, 2.1);
   }
   if (s.name === "Central Park") {
-    for (const a of [-1, 1]) {
-      const canopy = mesh(
-        section,
-        cube,
-        0x50b5dc,
-        0.3,
-        2.14,
-        -5 + a * 1.22,
-        11,
-        0.1,
-        3.5,
-      );
-      canopy.rotation.x = a * 0.79;
-      for (let j = -5; j <= 5; j++)
-        mesh(
-          section,
-          cube,
-          white,
-          j,
-          0.0 + 2.21,
-          -5 + a * 1.22,
-          0.087,
-          0.11,
-          3.55,
-        ).rotation.x = a * 0.79;
-    }
+    landmark(section, "ParkSkylight", 0, 0, -5.48);
   }
-}
-// A small-scale exterior for the orbit view. Length runs along the X axis.
-function exterior(scene) {
-  const hull = group(scene);
-  const box = (...a) => mesh(hull, cube, ...a);
-  const round = (...a) => mesh(hull, sphere, ...a);
-  round(white, 0, 0.82, 0, 38.7, 4.65, 7.36);
-  round(white, 33, 1.2, 0, 5.08, 2.71, 6.48);
-  box(white, 0, 1.94, 0, 68, 6.22, 13);
-  for (const a of [-1, 1]) {
-    for (let i = 0; i < 10; i++) {
-      const y = 1.2 + i * 0.81;
-      box(0x124766, 0, y, a * 6.55, 68, 0.64, 0.15);
-      box(white, 0, y + 0.39, a * 6.55, 68, 0.12, 0.41);
-      if (i > 2) box(0x4b95ac, 8, y, a * 3.87, 51, 0.58, 0.13);
-    }
-    for (let j = -33; j <= 33; j++) box(white, j, 5, a * 6.69, 0.05, 7.5, 0.07);
-    for (let j = -6; j <= 6; j++)
-      round(0xffad16, j * 4.9, 2.37, a * 6.78, 2.28, 0.48, 0.51);
-    box(white, 0, 6.62, a * 5.41, 68, 4.41, 2.97);
-    box(0xeeb164, 0, 8.91, a * 5.41, 68, 0.17, 3);
-    for (const x of [-17, -7, 5])
-      box(0x06c8e8, x, 9.04, a * 5.27, 5, 0.11, 1.8);
-    for (let j = -17; j < 15; j++)
-      box(j % 2 ? coral : gold, j * 1.8, 9.1, a * 6.49, 0.69, 0.11, 0.52);
-    round(white, 34.2, 4, a * 5.1, 2.4, 4.46, 1.61);
-  }
-  box(white, -26, 6.72, 0, 16, 4.48, 12.8);
-  round(white, -33, 6.2, 0, 6.68, 3.46, 6.71);
-  round(0x89c6db, -32, 8.47, 0, 5.3, 1.9, 5.7);
-  box(white, 12, 9.5, 0, 8, 1.1, 13.5);
-  for (const a of [-1, 1]) {
-    box(navy, 12, 11, a * 2.21, 4.36, 2.4, 2);
-    box(white, 12, 12.21, a * 2.21, 4.72, 0.32, 2.35);
-    round(white, -22, 10, a * 3.6, 1.25, 1.25, 1.25);
-  }
-  box(white, 25, 8.5, 0, 13, 0.81, 13.5);
-  box(blue, 25, 9, 4, 8, 0.16, 4);
-  round(0x82d0ec, 34, 4, 0, 4.6, 1.7, 5.44);
-  for (let j = -11; j < 6; j++)
-    round(0x43935e, j, 5 + cos(j) * 0.36, 1.44 * sin(j), 1.46, 1.15, 1.23);
-  for (const a of [-1, 1]) {
-    const points = [];
-    for (let i = 0; i < 60; i++)
-      points.push(
-        new T.Vector3(
-          30 + cos(i * 0.21) * 1.7,
-          4 + i * 0.09,
-          a * (1.42 + sin(i * 0.21)),
-        ),
-      );
-    mesh(
-      hull,
-      new T.TubeGeometry(new T.CatmullRomCurve3(points), 74, 0.27, 8, false),
-      0xbb258d,
-      0,
-      0,
-      0,
-      1,
-      1,
-      1,
-    );
-  }
-  batch(hull);
-  return hull;
 }
 const enclosed = (n) => ![6, 8, 15, 16].includes(n);
 function buildLobby(level, deck) {
@@ -883,7 +787,7 @@ function buildStop(root, s, deck) {
   const inside = enclosed(n);
   if (s.primary) {
     box(inside ? 0xbd7361 : 0xe2ac73, 0, -0.36, 0, 21.51, 0.7, 24);
-    flooring(section, inside, n === 8);
+    flooring(section, inside, n === 8, n === 5);
     for (const side of [-1, 1]) {
       if (s === deck.stops[0]) box(white, -10.65, 4, side * 8.6, 0.24, 8, 6.9);
       if (inside) {
@@ -904,7 +808,8 @@ function buildStop(root, s, deck) {
       for (const y of [0.28, 0.68, 1.16])
         box(y > 1 ? wood : white, 0, y, z, 21.52, 0.074, 0.095);
     }
-    if (s.x === deck.stops.at(-1).x && ![15, 16].includes(n)) {
+    if (n === 5) promenade(section, { box, pole }, s.name === "Café Promenade");
+    if (s.x === deck.stops.at(-1).x && ![6, 15, 16].includes(n)) {
       box(
         white,
         10.62,
@@ -952,124 +857,41 @@ function buildStop(root, s, deck) {
         box(gold, j * 4, 7.7, 0, 0.23, 0.16, 19.7).castShadow = false;
     }
   }
-  function palm(x, z) {
-    pole(white, x, 0.4, z, 0.68, 0.81, 0.68);
-    pole(wood, x, 2.33, z, 0.131, 3.48, 0.131);
-    for (let j = 0; j < 9; j++) {
-      const a = j * 2.4;
-      const leaf = ball(
-        j % 2 ? 0x249859 : 0x75bf49,
-        x + cos(a),
-        4.18 + (j % 3) * 0.14,
-        z + sin(a),
-        1.58,
-        0.137,
-        0.36,
-      );
-      leaf.rotation.order = "YXZ";
-      leaf.rotation.y = -a;
-      leaf.rotation.z = -0.21 + (j % 3) * 0.18;
-    }
-  }
-  if (!inside) {
-    palm(-9, -6.2);
-    palm(9, -6.2);
+  if (!inside && n !== 6 && n !== 8 && t !== "pool") {
+    for (const side of [-1, 1])
+      landmark(g, "ResortPalm", side * 9, 0, -6.2, side + s.x * 0.1);
   }
   for (const a of [-1, 1]) {
     pole(navy, 9.9 * a, 2.04, -0.97, 0.064, 4.1, 0.064);
     glow(ball(white, 9.9 * a, 4.14, -0.97, 0.238, 0.294, 0.238), 3);
   }
-  if (s.name === "Ultimate Abyss exit" || s.name === "Central Park") {
+  if (galleryVenues.has(s.name)) {
+    furnishGalleryVenue(g, s.name, person);
+  } else if (s.name === "Ultimate Abyss exit" || s.name === "Central Park") {
     // Landmarks above occupy the central space.
+  } else if (s.name === "Whirlpool") {
+    whirlpool(g, { pole, water, box });
   } else if (t === "pool") {
-    box(white, 0, 0.037, -3.7, 12, 0.11, 7.8);
-    water(g);
-    for (const side of [-1, 1]) {
-      for (let j = -11; j <= 11; j++)
-        box(
-          j % 2 ? 0x21648b : 0x72b8ce,
-          j * 0.5,
-          0.104,
-          -3.7 + side * 3.79,
-          0.47,
-          0.018,
-          0.122,
-        );
-      for (const rail of [3.21, 3.96]) {
-        const arch = new T.CatmullRomCurve3([
-          new T.Vector3(rail * side, 0.1, 0.75),
-          new T.Vector3(rail * side, 0.89, 0.45),
-          new T.Vector3(rail * side, 0.88, -0.16),
-          new T.Vector3(rail * side, 0.12, -0.44),
-        ]);
-        mesh(
-          g,
-          new T.TubeGeometry(arch, 20, 0.052, 8, false),
-          0xecf6ff,
-          0,
-          0,
-          0,
-          1,
-          1,
-          1,
-        );
-      }
-      for (let j = 0; j < 2; j++)
-        box(white, side * 3.58, 0.32 + 0.24 * j, -0.415, 0.78, 0.061, 0.071);
-    }
-    for (const a of [-1, 1]) {
-      for (let j = 0; j < 3; j++) {
-        for (let k = 0; k < 3; k++)
-          box(
-            white,
-            a * (6.61 + k * 0.14),
-            0.587,
-            -1.2 - j * 1.5,
-            0.063,
-            0.035,
-            1.01,
-          );
-        pole(
-          white,
-          a * 8.21,
-          0.694,
-          -1.2 - j * 1.5,
-          0.121,
-          0.82,
-          0.121,
-        ).rotation.x = PI / 2;
-        box(white, 7.5 * a, 0.29, -1.2 - j * 1.5, 2.38, 0.34, 1.08);
-        box(j % 2 ? blue : gold, 7.5 * a, 0.5, -1.2 - j * 1.5, 2.27, 0.149, 1);
-        box(
-          j % 2 ? blue : gold,
-          8.56 * a,
-          0.86,
-          -1.2 - j * 1.5,
-          0.14,
-          0.93,
-          1,
-        ).rotation.z = -a * 0.39;
-      }
-      pole(white, 7.43 * a, 1.4, -5.44, 0.07, 2.8, 0.07);
-      for (let j = 0; j < 12; j++) {
-        const b = (j * PI) / 6;
-        const panel = ball(
-          j % 2 ? white : coral,
-          7.43 * a + 0.92 * cos(b),
-          2.88,
-          -5.44 + 0.92 * sin(b),
-          1.13,
-          0.18,
-          0.55,
-        );
-        panel.rotation.order = "YXZ";
-        panel.rotation.y = -b;
-        panel.rotation.z = -0.22;
-      }
-      pole(white, a * 3.65, 1.75, -8, 0.084, 3.5, 0.084);
-    }
-    sign(g, s.name, 0, 3.35, -8, 7.8, 1.42);
-  } else if (t === "slide" || s.name === "The Perfect Storm") {
+    poolResort(g, s, { box, pole, water });
+    if (s.name === "Beach Pool" || (s.name === "Main Pool" && s.primary))
+      poolScreen(g, { box, pole });
+  } else if (s.name === "The Vue Bar") {
+    vueBar(g, { box, pole });
+  } else if (s.name === "Windjammer") {
+    windjammer(g, { box, pole, ball, sign });
+  } else if (s.name === "The Lime & Coconut") {
+    limeBar(g, { box, pole, ball, sign });
+  } else if (s.name === "Bionic Bar") {
+    root.userData.arms = robotBar(g, { box, pole, sign });
+  } else if (s.name === "Café Promenade") {
+    cafeFront(g, { box, pole, sign });
+  } else if (s.name === "Main Dining Room") {
+    diningRoom(g, { box, pole, ball, sign });
+  } else if (s.name === "AquaTheater") {
+    g = group(section);
+    g.rotation.y = -PI / 2;
+    aquaTheater(g, { box, pole, ball, water });
+  } else if (s.name === "The Perfect Storm") {
     for (const a of [-1, 1]) {
       const points = [];
       for (let j = 0; j <= 64; j++) {
@@ -1089,28 +911,12 @@ function buildStop(root, s, deck) {
         12,
         false,
       );
-      mesh(g, geo, a === 1 ? coral : gold, 0, 0, 0, 1, 1, 1);
+      mesh(g, geo, a === 1 ? 0x248ccb : gold, 0, 0, 0, 1, 1, 1);
       pole(white, 3 * a, 2.52, -4, 0.15, 5, 0.15);
     }
     sign(g, s.name, 0, 3, -1.2, 6, 1.06);
   } else if (t === "ride") {
-    const base = g;
-    const carousel = group(root, s.x / 20, 0, -7);
-    root.userData.carousel = carousel;
-    g = group(carousel, 0, 0, 5);
-    pole(coral, 0, 0.225, -5, 3.66, 0.45, 3.66);
-    pole(gold, 0, 2.4, -5, 0.42, 4.8, 0.42);
-    pole(coral, 0, 4.01, -5, 3.8, 0.35, 3.8);
-    for (let j = 0; j < 9; j++) {
-      const x = 2.85 * cos(j * 0.698),
-        z = -5 + 2.85 * sin(j * 0.698);
-      pole(gold, x, 2, z, 0.067, 4, 0.067);
-      ball(white, x, 1.5, z, 0.59, 0.33, 0.266);
-      ball(white, x + 0.44, 1.88, z, 0.233, 0.414, 0.23);
-    }
-    batch(carousel);
-    g = base;
-    sign(g, s.name, 0, 4.24, -1, 5, 1);
+    root.userData.carousel = boardwalkRide(g, { pole, ball });
   } else if (t === "sport") {
     if (s.name === "Sports Court") {
       box(blue, 0, 0.03, -4, 13, 0.06, 8);
@@ -1121,14 +927,6 @@ function buildStop(root, s, deck) {
         box(coral, a * 5, 2.58, -5.63, 0.94, 0.09, 0.62);
         ball(0xf87827, a * 4, 0.32, -4, 0.32, 0.32, 0.32);
       }
-    } else if (s.name === "Wonder Dunes") {
-      ball(0x61b948, 0, 0.04, -4, 6, 0.19, 3.55);
-      pole(navy, 3, 1.1, -5, 0.046, 2.2, 0.046);
-      box(coral, 3.48, 2, -5, 0.97, 0.52, 0.063);
-      pole(navy, 3, 0.21, -5, 0.18, 0.03, 0.18);
-      ball(white, -3, 0.29, -3, 0.103, 0.103, 0.103);
-      for (let i = 0; i < 8; i++)
-        ball(0xd7c296, 4 * cos(i), 0.23, -4 + sin(i) * 2.5, 0.5, 0.31, 0.44);
     } else if (s.name === "FlowRider") {
       box(blue, 0, 1, -4.4, 10, 0.42, 7.62).rotation.x = 0.27;
       for (const side of [-1, 1])
@@ -1381,45 +1179,36 @@ function buildStop(root, s, deck) {
     }
   }
   batch(section);
+  root.userData.moveGuest = passingGuest(section, s);
 }
 function release(root) {
   root.traverse((o) => {
     if (o.isInstancedMesh) {
       o.dispose();
-      o.material.dispose();
+      if (!o.geometry.userData.landmark) o.material.dispose();
     }
     if (o.material?.map && o.material.isMeshBasicMaterial) {
       o.material.map.dispose();
       o.material.dispose();
     }
-    if (o.geometry && ![cube, tube, sphere].includes(o.geometry))
+    if (o.userData.ownMaterial) o.material.dispose();
+    if (
+      o.geometry &&
+      !o.geometry.userData.landmark &&
+      ![cube, tube, sphere].includes(o.geometry)
+    )
       o.geometry.dispose();
   });
   root.removeFromParent();
 }
-export function createShip(canvas) {
+export async function createShip(canvas) {
+  await loadLandmarks();
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(60, 1, 0.06, 360);
   scene.fog = new T.FogExp2(0xb9eeff, 0.016);
   const updateLight = illuminate(scene, renderer);
   const ocean = water(scene, true);
-  const sky = group(scene);
-  for (let i = 0; i < 21; i++) {
-    for (let j = 0; j < 4; j++)
-      mesh(
-        sky,
-        sphere,
-        white,
-        65 * cos(i * 5) + j * 2.5,
-        9 + (i % 5) * 2 + sin(j * 2),
-        65 * sin(i * 5),
-        3.8,
-        1.84 + (j % 2),
-        3.5,
-      );
-  }
-  batch(sky, false);
   let level, deck, cast, actors, hull;
   const segments = new Map();
   return function draw(world) {
@@ -1444,10 +1233,33 @@ export function createShip(canvas) {
     if (actors)
       for (const a of actors) a.g.visible = a.shadow.visible = !world.overview;
     if (world.overview) {
-      hull ??= exterior(scene);
-      ocean.position.x = sky.position.x = 0;
+      if (!hull) {
+        hull = landmark(scene, "WonderHull", 0, 0, 0);
+        const windows = [];
+        for (const side of [-1, 1]) {
+          for (let tier = 0; tier < 8; tier++) {
+            for (let i = -17; i <= 17; i++) {
+              if (cos(i * 41.7 + tier * 8.9) > 0.16)
+                windows.push([
+                  i * 1.41,
+                  3.22 + tier * 0.68,
+                  side * 6.37,
+                  1,
+                  0.72,
+                  0.37,
+                  1.18,
+                ]);
+            }
+          }
+        }
+        addBulbs(hull, windows);
+      }
+      ocean.position.x = 0;
       scene.fog.density = 0.005;
-      const d = w < h ? 108 : 75,
+      const d = Math.max(
+          62,
+          42 / (camera.aspect * Math.tan(T.MathUtils.degToRad(camera.fov / 2))),
+        ),
         angle = world.orbit,
         elevation = world.tilt;
       camera.position.set(
@@ -1467,17 +1279,26 @@ export function createShip(canvas) {
       deck = world.deck;
       segments.clear();
       buildLobby(level, deck);
-      for (const s of deck.stops) {
-        const section = group(level);
-        buildStop(section, s, deck);
-        segments.set(s, section);
-      }
     }
     const pos = p.x / 20,
       z = (p.y - 77) / 10;
-    for (const [s, segment] of segments) {
-      const { carousel, door } = segment.userData;
-      if (carousel) carousel.rotation.y = time * 0.78;
+    for (const s of deck.stops) {
+      const inSight = Math.abs(p.x - s.x) <= 430 * 3.5;
+      let segment = segments.get(s);
+      if (inSight && !segment) {
+        segment = group(level);
+        buildStop(segment, s, deck);
+        segments.set(s, segment);
+      }
+      if (!segment) continue;
+      segment.visible = inSight;
+      if (!inSight) continue;
+      const { carousel, door, arms, moveGuest } = segment.userData;
+      moveGuest?.(time);
+      arms?.forEach((arm, i) => {
+        arm.rotation.y = (i ? PI : 0) + 0.73 * sin(time * 0.76 + i * 2);
+      });
+      if (carousel) animateRide(carousel, time);
       if (door) door.visible = p.openDoor !== s.id;
     }
     if (cast !== p.id) {
@@ -1490,19 +1311,13 @@ export function createShip(canvas) {
       actors = [p, ...people].map((a) => person(scene, a.id));
       cast = p.id;
     }
-    ocean.position.x = sky.position.x = pos;
-    sky.position.y = 0.025 * sin(time);
+    ocean.position.x = pos;
     for (const [i, a] of [p, ...people].entries()) {
       const { g, limbs, shadow } = actors[i];
       const x = a.x / 20,
         v = (a.y - 77) / 10;
-      const swimming = deck.stops.some(
-        (s) =>
-          s.type === "pool" &&
-          Math.abs(s.x / 20 - x) < 5.75 &&
-          v * s.facing < -2 &&
-          v * s.facing > -9.4,
-      );
+      const surface = swimSurface(nearby(deck, a.x, a.y), a.x, a.y);
+      const swimming = surface !== null;
       const { cheeks, prop, glass, mic } = actors[i];
       const n = i ? 0 : world.tipsy || 0;
       const dance = world.action > 0 && world.performing;
@@ -1523,7 +1338,7 @@ export function createShip(canvas) {
           : 0;
       g.position.set(
         x,
-        (swimming ? -0.74 + 0.066 * sin(time * 4) : 0.05) +
+        (swimming ? surface - 0.89 + 0.066 * sin(time * 4) : 0.05) +
           0.065 * Math.abs(phase) +
           (world.action && i === 0 ? 0.5 * Math.abs(sin(time * 7)) : 0),
         v,
@@ -1543,16 +1358,18 @@ export function createShip(canvas) {
         !dance &&
         world.location.type === "ride"
       ) {
-        const angle = 1.396 - 0.78 * time;
+        const seat = rideSeat(time);
         g.position.set(
-          world.location.x / 20 + 2.85 * cos(angle),
-          1.66,
-          -7 + 2.85 * sin(angle),
+          world.location.x / 20 + seat.x,
+          seat.y - (p.id === "bryan" ? 0.19 : 0.45),
+          -7 + seat.z,
         );
-        g.rotation.y = 0.78 * time;
+        g.rotation.y = seat.heading;
         shadow.visible = false;
       }
       shadow.position.set(x, 0.014, v);
+      const riding =
+        i === 0 && world.action > 0 && world.location.type === "ride";
       for (const { arm, leg, s } of limbs) {
         leg.rotation.x = phase * s * (0.58 + n * 0.074) - trip * 0.42;
         leg.rotation.z = dance ? s * 0.22 : sway * 0.073;
@@ -1561,6 +1378,12 @@ export function createShip(canvas) {
           s * (0.15 + (world.action ? 1.5 : 0.04 * sin(time * 2))) +
           sway * 0.12 +
           s * trip * 0.86;
+        if (riding) {
+          leg.rotation.z = s * 0.46;
+          leg.rotation.x = -0.67;
+          arm.rotation.x = -0.8;
+          arm.rotation.z = s * 0.24;
+        }
         if (dance) {
           arm.rotation.z = s * (1.64 + beat * 0.65 * s);
           arm.rotation.x = 0.27 * beat;
@@ -1571,7 +1394,16 @@ export function createShip(canvas) {
         }
       }
     }
-    let dist = (w < h ? 6.5 : 5.3) * cos(pitch);
+    const scenic =
+      ["pool", "ride", "show"].includes(world.location.type) ||
+      galleryVenues.has(world.location.name) ||
+      [
+        "Bionic Bar",
+        "Café Promenade",
+        "The Lime & Coconut",
+        "Main Dining Room",
+      ].includes(world.location.name);
+    let dist = (scenic ? 6.7 : w < h ? 6.5 : 5.3) * cos(pitch);
     for (let d = 0.35; d < dist; d += 0.16) {
       const x = p.x + 20 * sin(yaw) * d,
         y = p.y + 10 * cos(yaw) * d;
@@ -1595,7 +1427,9 @@ export function createShip(canvas) {
         ? 1.76 - Math.tan(pitch - 0.17)
         : world.location.name === "Ultimate Abyss exit"
           ? 2.34
-          : 1.18,
+          : scenic
+            ? 1.78
+            : 1.18,
       z - (close ? cos(yaw) : 0),
     );
     // Hide a friend only when standing between the camera and the player.
