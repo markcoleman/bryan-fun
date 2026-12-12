@@ -19,8 +19,14 @@ for (const name of ["index.html", "manifest.webmanifest", ".nojekyll"])
   await cp(name, join(out, name));
 await cp("src", join(out, "src"), {
   recursive: true,
-  filter: (path) => !/(models|ports|surfaces|heads|deck)\.js$/.test(path),
+  filter: (path) =>
+    !/(models|ports|surfaces|heads|deck|ship-light|ship-art)\.js$/.test(path),
 });
+await cp("assets/plans", join(out, "assets/plans"), { recursive: true });
+await writeFile(
+  join(out, "src/ship-art.js"),
+  await bundleDeck("src/ship-art.js"),
+);
 await writeFile(join(out, "src/deck.js"), await bundleDeck());
 await cp("node_modules/three/LICENSE", join(out, "three-license.txt"));
 for (const name of await readdir("assets/cartoon"))

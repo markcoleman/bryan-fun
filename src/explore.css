@@ -1,0 +1,337 @@
+#explore {
+  display: block;
+  margin-top: 12px;
+  min-width: 204px;
+  background: #184756;
+  color: white;
+  border-radius: 7px;
+  border: 1px solid #113542;
+  box-shadow: 0 3px #102d35;
+  padding: 12px 18px;
+  font-size: 14px;
+  font-weight: bold;
+  text-align: left;
+}
+#explore:hover {
+  background: #266879;
+}
+body:has(#ship[open]) {
+  overflow: hidden;
+}
+#ship {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #19364a;
+  --sea: #19364a;
+  --sun: #ffcf64;
+}
+#ship header,
+#ship footer {
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+#ship header {
+  top: max(12px, env(safe-area-inset-top));
+}
+#ship footer {
+  bottom: max(16px, env(safe-area-inset-bottom));
+  justify-content: space-between;
+}
+#ship button,
+#zone,
+#notice {
+  font: bold 15px/1.2 system-ui;
+  background: var(--sea);
+  color: white;
+  border: 2px solid var(--sea);
+  border-radius: 14px;
+  box-shadow: 0 3px #0c283e;
+  padding: 12px;
+  pointer-events: auto;
+}
+#ship button:hover,
+#ship button:active {
+  filter: brightness(1.16);
+}
+#zone {
+  margin-right: auto;
+  background: var(--card);
+  color: var(--sea);
+}
+#ship #use,
+#ship #guide {
+  background: var(--sun);
+  color: var(--sea);
+}
+#notice {
+  position: absolute;
+  bottom: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 94%;
+  width: max-content;
+  text-align: center;
+  background: var(--card);
+  color: var(--sea);
+  pointer-events: none;
+}
+#notice:empty {
+  display: none;
+}
+#pad {
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  gap: 5px;
+  pointer-events: auto;
+  touch-action: none;
+}
+#pad button {
+  font-size: 18px;
+  height: 48px;
+  touch-action: none;
+  user-select: none;
+}
+#pad button:first-child,
+#pad button:last-child {
+  grid-row: 1/3;
+  align-self: center;
+}
+#pad button:last-child {
+  grid-column: 3;
+}
+#choices {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+#sheet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(94%, 510px);
+  max-height: 90%;
+  overflow: auto;
+  background: var(--card);
+  border: 3px solid var(--sea);
+  border-radius: 20px;
+  box-shadow:
+    0 7px var(--sea),
+    0 0 0 150vw #08283980;
+  padding: 22px;
+}
+#sheet h2 {
+  font: bold 30px Georgia;
+  margin: 8px 0;
+}
+#sheet p {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 15px 0;
+}
+#sheet button {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+  text-align: left;
+  background: #fff;
+  color: var(--sea);
+}
+#sheet button:first-child {
+  float: right;
+  width: auto;
+  margin: 0 0 10px 8px;
+  background: var(--sun);
+}
+#sheet button.current {
+  background: #a4dfce;
+}
+#sheet img {
+  width: 76px;
+  height: 95px;
+  object-fit: contain;
+  float: left;
+  margin: 0 14px 8px 0;
+}
+#sheet .track {
+  height: 50px;
+  background: linear-gradient(90deg, #e37560 39%, #64d7b9 39% 61%, #e37560 61%);
+  border-radius: 9px;
+  position: relative;
+}
+.track i {
+  position: absolute;
+  height: 100%;
+  width: 8px;
+  margin-left: -4px;
+  background: var(--sea);
+  border-radius: 8px;
+}
+@media (max-width: 600px), (max-height: 520px) {
+  #ship button,
+  #zone,
+  #notice {
+    padding: 9px;
+    font-size: 12px;
+    border-radius: 10px;
+  }
+  #pad {
+    grid-template-columns: repeat(3, 40px);
+    gap: 2px;
+  }
+  #pad button {
+    height: 40px;
+  }
+  #ship header {
+    gap: 4px;
+  }
+  #choices {
+    max-width: 53%;
+  }
+  #explore {
+    padding: 10px 14px;
+    margin-top: 9px;
+    font-size: 12px;
+    min-width: 172px;
+  }
+  #notice {
+    bottom: 26%;
+  }
+}
+#ship footer {
+  flex-flow: row nowrap;
+  padding: 0;
+  letter-spacing: normal;
+  align-items: flex-end;
+}
+#notice {
+  bottom: auto;
+  top: 11%;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+@media (max-height: 540px) {
+  #notice {
+    top: auto;
+    bottom: 6%;
+    max-width: 42%;
+    font-size: 11px;
+  }
+}
+.character-speech,
+.scene-sticker,
+.boarding-label {
+  pointer-events: none;
+}
+#explore {
+  position: relative;
+  z-index: 2;
+}
+.pairs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+#sheet .pairs button {
+  margin: 0;
+  float: none;
+  background: #284461;
+  color: white;
+  font-size: 26px;
+  text-align: center;
+  width: 100%;
+}
+#sheet .pairs button.current {
+  background: #76cdb3;
+  color: #183647;
+  opacity: 1;
+  cursor: default;
+}
+#sheet .plan {
+  clear: both;
+  position: relative;
+  width: 100%;
+}
+#sheet .plan img {
+  width: 100%;
+  height: auto;
+  display: block;
+  float: none;
+  cursor: crosshair;
+  margin: 0;
+}
+#sheet .plan button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  background: #00898c;
+  position: absolute;
+  border: 2px solid white;
+  box-shadow: 0 0 0 2px #143450;
+  margin: 0;
+  transform: translate(-50%, -130%);
+}
+#sheet .plan button.here {
+  background: var(--sun);
+  z-index: 1;
+}
+@media (min-width: 700px) and (min-height: 540px) {
+  #notice {
+    top: auto;
+    bottom: 6%;
+  }
+}
+#ship.orbit footer {
+  display: none;
+}
+@media (max-width: 480px) {
+  #ship header button,
+  #zone {
+    padding: 7px;
+    font-size: 11px;
+  }
+}
+#ship #mood {
+  position: absolute;
+  right: 3%;
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  background: #8e3157;
+  color: white;
+  border-color: #511939;
+  font-size: 13px;
+  padding: 8px 13px;
+}
+#ship.orbit #mood {
+  display: none;
+}
+#ship #mood:not([hidden]) ~ #notice {
+  top: auto;
+  bottom: 18%;
+  max-width: min(90%, 480px);
+}
+@media (max-height: 550px) {
+  #ship #mood {
+    top: 60px;
+  }
+  #ship #mood:not([hidden]) ~ #notice {
+    bottom: 5%;
+    max-width: 40%;
+  }
+}
+@media (max-height: 550px) {
+  #ship #mood:not([hidden]) ~ #notice {
+    bottom: 112px;
+    max-width: 80%;
+  }
+}

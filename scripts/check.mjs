@@ -17,7 +17,11 @@ for (const [, url] of html.matchAll(/(?:src|href)="([^"?#]+)(?:\?[^"#]*)?"/g))
   if (url !== "./" && !url.startsWith("http")) await stat(url);
 const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 if (new Set(ids).size !== ids.length) throw Error("Duplicate HTML ids");
-const code = await readFile("src/game.js", "utf8");
+const code = (
+  await Promise.all(
+    ["src/game.js", "src/explore.js"].map((file) => readFile(file, "utf8")),
+  )
+).join("\n");
 for (const [, id] of code.matchAll(/\$\(['"]([^'"]+)['"]\)/g))
   if (!ids.includes(id)) throw Error(`Missing DOM element: ${id}`);
 for (const { id } of CHARACTERS) {

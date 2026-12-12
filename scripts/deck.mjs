@@ -1,8 +1,8 @@
 import { build } from "esbuild";
 
-export async function bundleDeck() {
+export async function bundleDeck(entry = "src/deck.js") {
   const result = await build({
-    entryPoints: ["src/deck.js"],
+    entryPoints: [entry],
     bundle: true,
     format: "esm",
     minify: true,

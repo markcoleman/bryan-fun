@@ -21,6 +21,7 @@
     <link rel="apple-touch-icon" href="assets/cartoon/icon-192.png" />
     <link rel="icon" href="assets/cartoon/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="src/style.css?v=3" />
+    <link rel="stylesheet" href="src/explore.css" />
   </head>
   <body>
     <main class="app">
@@ -91,10 +92,7 @@
             <button class="primary start-button" id="startButton" disabled>
               Preparing the deck…
             </button>
-            <p class="start-note">
-              <span>↑ JUMP</span><span>↓ DUCK</span
-              ><span>REPEAT QUESTIONABLE DECISIONS</span>
-            </p>
+            <button id="explore" disabled>⚓ Explore in 3D →</button>
           </div>
           <div class="scene-sticker" aria-hidden="true">
             100% chance<br />of shenanigans<span>✦</span>
@@ -417,5 +415,30 @@
       <button class="primary" id="settingsDone">All comfortable →</button>
     </dialog>
     <script type="module" src="src/game.js?v=3"></script>
+    <dialog id="ship" aria-label="Explore Wonder of the Seas">
+      <canvas
+        id="ocean"
+        aria-label="Drag to look. Walk with WASD or arrows, E to interact, T to talk, M for map"
+      ></canvas>
+      <header>
+        <button id="guide">☰ Decks</button><strong id="zone"></strong
+        ><button id="overview">Ship</button><button id="book">Log</button
+        ><button id="leave" aria-label="Return to boarding">✕</button>
+      </header>
+      <button id="mood" hidden></button>
+      <div id="notice" role="status"></div>
+      <footer>
+        <div id="pad">
+          <button data-dir="left" aria-label="Left">◀</button
+          ><button data-dir="up" aria-label="Forward">▲</button
+          ><button data-dir="down" aria-label="Backward">▼</button
+          ><button data-dir="right" aria-label="Right">▶</button>
+        </div>
+        <div id="choices">
+          <button id="talk"></button><button id="use"></button>
+        </div>
+      </footer>
+      <section id="sheet" hidden></section>
+    </dialog>
   </body>
 </html>
