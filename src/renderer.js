@@ -54,10 +54,10 @@ export class Renderer {
     this.ground = this.h - Math.max(68, Math.min(125, this.h * 0.17));
   }
   event(e) {
-    if (e.type === "hit" && this.motion) this.shake = 0.2;
+    if (e.type === "hit" && this.motion && !this.deck) this.shake = 0.2;
     if (e.type === "snack") {
       this.labels.push({ x: e.x, y: e.y, text: `+${e.value}`, life: 0.65 });
-      if (this.motion)
+      if (this.motion && !this.deck)
         for (let i = 0; i < 7; i++)
           this.particles.push({
             x: e.x,
@@ -68,7 +68,7 @@ export class Renderer {
             color: i % 2 ? "#f4cb70" : "#df9379",
           });
     }
-    if (e.type === "land" && this.motion)
+    if (e.type === "land" && this.motion && !this.deck)
       for (let i = 0; i < 4; i++)
         this.particles.push({
           x: T.runnerX + 22,
@@ -100,6 +100,14 @@ export class Renderer {
     this.motion = motion;
     c.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
     c.clearRect(0, 0, 800, this.h);
+    if (this.deck)
+      return this.deck.draw(this, home ? null : run, {
+        character,
+        power,
+        time,
+        dt,
+        motion,
+      });
     const port = home ? 0 : run.port;
     const sky = ["#72b9ed", "#70b9ed", "#83ccec", "#bd9a9a", "#aa91b9"][port];
     c.fillStyle = sky;
@@ -381,6 +389,8 @@ export class Renderer {
       Math.PI * 2,
     );
     c.fill();
+    // A lost WebGL context may leave a 3D-only runner in the active run.
+    if (!this.art.metadata.characters[character]) character = "bryan";
     const frames = this.art.metadata.characters[character];
     const f = frames[frame];
     const { width: drawWidth, height: drawHeight } = spriteSize(

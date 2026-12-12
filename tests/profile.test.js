@@ -22,6 +22,7 @@ test("new saves roundtrip and preserve preferences", () => {
   p.character = "barbra";
   p.best = 100;
   p.sound = false;
+  p.deck = true;
   assert.equal(saveProfile(s, p), true);
   assert.deepEqual(loadProfile(s), p);
 });

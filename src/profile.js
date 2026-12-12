@@ -10,6 +10,7 @@ export function defaultProfile() {
     ruleset: RULESET,
     character: "bryan",
     barbraPower: "morning-beer",
+    deck: false,
     sound: true,
     motion: true,
     runs: 0,
@@ -36,6 +37,7 @@ export function sanitizeProfile(value) {
     p.best = 0;
     p.practiceBest = 0;
   }
+  p.deck = value.deck === true;
   p.sound = value.sound !== false;
   p.motion = value.motion !== false;
   p.stamps = STAMPS.filter(

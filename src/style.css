@@ -1749,3 +1749,97 @@ dialog > .primary {
     font-size: 8px;
   }
 }
+
+#deckCanvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#gameCanvas {
+  position: relative;
+}
+.view-switch {
+  display: flex;
+  padding: 3px;
+  border: 1px solid #a6b6a9;
+  background: #ebe7da;
+  border-radius: 24px;
+  gap: 2px;
+}
+.view-switch button {
+  padding: 7px 15px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  background: transparent;
+  border: 0;
+  border-radius: 18px;
+}
+.view-switch button[aria-pressed="true"] {
+  background: #245456;
+  color: #fff7dd;
+  box-shadow: 0 2px 3px #1e42442b;
+}
+.view-switch button:hover:not(:disabled) {
+  text-decoration: underline;
+}
+@media (max-width: 740px) {
+  .above-game p {
+    display: none;
+  }
+  .above-game {
+    padding: 10px 0;
+  }
+  .view-switch button {
+    padding: 6px 11px;
+  }
+}
+body[data-playing="true"] .view-switch {
+  display: none;
+}
+#deckCanvas:not([hidden]) ~ .game-toast {
+  top: auto;
+  bottom: 3%;
+  padding: 6px 12px;
+}
+#deckCanvas:not([hidden]) ~ .home-content .character-speech {
+  display: none;
+}
+
+.start-button::after,
+#retryButton::after,
+.boarding-label span::after {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-left: 0.55em;
+  background: currentColor;
+  clip-path: polygon(
+    15% 0,
+    100% 0,
+    100% 85%,
+    84% 85%,
+    84% 28%,
+    12% 100%,
+    0 88%,
+    72% 16%,
+    15% 16%
+  );
+}
+@media (max-width: 980px) {
+  .crew-options:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .crew-options:has(> :nth-child(4)) .crew-card {
+    min-height: 90px;
+    flex-direction: row;
+    text-align: left;
+    padding: 6px;
+  }
+  .crew-options:has(> :nth-child(4)) .crew-card img {
+    width: 42%;
+    height: 78px;
+  }
+}

@@ -1,3 +1,4 @@
+import { bundleDeck } from "./deck.mjs";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
@@ -24,7 +25,10 @@ createServer(async (req, res) => {
     const file = (await stat(path)).isDirectory()
       ? resolve(path, "index.html")
       : path;
-    const body = await readFile(file);
+    const body =
+      root === resolve(".") && file === resolve("src/deck.js")
+        ? await bundleDeck()
+        : await readFile(file);
     res.writeHead(200, {
       "Content-Type": types[extname(file)] || "application/octet-stream",
       "Cache-Control": "no-store",

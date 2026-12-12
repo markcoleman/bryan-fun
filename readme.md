@@ -4,6 +4,8 @@ A polished browser runner about being very late for the buffet. Original adult-s
 
 ## Play
 
+Choose **3D Deck** above the game for an over-the-shoulder run with animated 3D characters, port-specific lighting and the original panoramic artwork. **Classic** keeps the original Canvas view and is the default. The browser remembers your selection. All four departures share the same physics, records and challenges across views.
+
 - **Jump:** Space, ↑, W, click/tap the game, or the Jump button. Hold for height, release for a shorter hop.
 - **Duck:** ↓, S, Shift, or tap Duck. Duck automatically lasts a moment.
 - **Pause:** P, Escape, or the pause button. Switching apps or rotating the screen pauses automatically.
@@ -11,7 +13,7 @@ A polished browser runner about being very late for the buffet. Original adult-s
 - Collect espresso martinis for a three-second protected speed boost. Choose Barbra to select her Morning Beer signature power instead; both give the same speed and protection.
 - Collect donuts for streak multipliers. Clear obstacles and travel through five ports. At 1,250 m, complete the voyage and keep sailing.
 
-Play as Bryan, Barbra, or Kyle. Identical physics means the argument stays about skill.
+Play as Bryan, Barbra, or Kyle. Dr. M joins the crew in 3D Deck. All four runners have the same abilities.
 
 | Departure       | Loop                                                                               |
 | --------------- | ---------------------------------------------------------------------------------- |
@@ -41,7 +43,7 @@ npm run preview       # serve dist after a build
 npm run art:prepare   # export approved PNG masters to runtime WebP
 ```
 
-There are no runtime dependencies or external font/CDN requests. Prettier handles formatting; Sharp exports approved art masters with `npm run art:prepare`. Neither ships to players.
+The 3D view loads a local Three.js bundle on demand and falls back to Classic without WebGL 2. Both servers use esbuild to bundle the module locally. No fonts or scripts come from a CDN. Prettier handles formatting; Sharp exports approved art masters with `npm run art:prepare`. Neither ships to players.
 
 Development art inspector: open `/tools/art-review.html` to inspect poses, props, all five scrolling destinations, phone framing, and Espresso Rush. It does not ship in the production bundle.
 
@@ -59,6 +61,7 @@ The same game runs in desktop, mobile, and tablet browsers. Production builds in
 - [Playtesting](docs/playtest.md): browser/device and human-fun checklist.
 - `src/content.js`: characters, hazards, ports, stamps and tuning.
 - `src/engine.js`: deterministic simulation; `src/game.js`: UI/input/run lifecycle.
+- `src/deck.js`, `src/models.js` and `src/heads.js` render the Three.js chase camera, ship, crew and props.
 - `src/renderer.js`: sprites, scenery and effects; `src/animation.js`: pose and parallax geometry; `src/audio.js`: synthesized sounds.
 - `src/profile.js`: validated saves and legacy record preservation.
 - `assets/cartoon/`: active compressed art; `source/`: original generated masters, excluded from deployment.

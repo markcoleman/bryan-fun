@@ -45,6 +45,14 @@ export const CHARACTERS = [
     quip: "“Relax. I know a shortcut.”",
     color: "#98c5bd",
   },
+  {
+    id: "doctor",
+    name: "Dr. M",
+    role: "Doctor’s orders. Straight to brunch.",
+    quip: "“I prescribe a vacation.”",
+    deckOnly: true,
+    color: "#618698",
+  },
 ];
 export const POWERUPS = Object.freeze({
   espresso: {
@@ -74,6 +82,11 @@ export const PORTS = [
   },
   {
     name: "Poolside panic",
+    route: {
+      name: "Island adventure",
+      place: "Island beach",
+      toast: "Sand in your shoes already.",
+    },
     place: "The pool club",
     toast: "No running by the pool. Oops.",
     color: "#9cba80",
@@ -93,6 +106,7 @@ export const PORTS = [
   {
     name: "Miami, finally",
     place: "The boardwalk",
+    route: { place: "Miami streets" },
     toast: "Your group chat will hear about this.",
     color: "#ba9eb7",
   },

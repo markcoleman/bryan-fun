@@ -18,7 +18,9 @@
     "art:prepare": "node scripts/prepare-art.mjs"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "prettier": "3.5.3",
-    "sharp": "0.35.4"
+    "sharp": "0.35.4",
+    "three": "^0.180.0"
   }
 }
