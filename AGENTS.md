@@ -58,6 +58,8 @@ Run `npm run art:prepare` after replacing an approved master. It exports ten fra
 
 ## Verification and handoff
 
+Before every push, including branch updates through the GitHub API, run `npm audit --audit-level=high` against the final lockfile with development dependencies included. Review all findings. If the audit fails or cannot complete, resolve the issue and rerun it successfully before pushing. After dependency changes, run `npm ci` before validation and the audit.
+
 Run `npm run validate` and `npm run format:check`. If changing a workflow, parse its YAML and preserve actual required-check names unless instructed otherwise. The validation job remains `CI / validate`; the optional performance workflow builds `dist` before Lighthouse. Do not publish the repository root.
 
 Follow `docs/playtest.md` for browser checks, including keyboard, pointer/touch, phone portrait/landscape, tablet, retry, pause, party handoff, sharing, and storage failure. Do not claim physical iOS or Android validation from a resized desktop browser. Record any missing coverage candidly.
