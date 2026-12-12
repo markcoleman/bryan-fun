@@ -6,7 +6,8 @@ import {
   flooring,
   footShadow,
 } from "./ship-light.js";
-import { obstructed } from "./ship.js";
+import { gait } from "./tipsy.js";
+import { obstructed, roomDepth } from "./ship.js";
 const white = 0xfff8e4,
   navy = 0x142f4e,
   coral = 0xfa5147,
@@ -734,6 +735,142 @@ function exterior(scene) {
   batch(hull);
   return hull;
 }
+const enclosed = (n) => ![6, 8, 15, 16].includes(n);
+function buildLobby(level, deck) {
+  const hall = group(level, -10.75);
+  hall.rotation.y = PI / 2;
+  const box = (...args) => mesh(hall, cube, ...args);
+  box(navy, 0, -0.36, -5, 11, 0.7, 10);
+  box(white, 0, 5, -5, 11, 0.24, 10);
+  box(white, 0, 2.5, -10, 11, 5, 0.3);
+  for (const side of [-1, 1]) {
+    box(white, side * 5.35, 2.5, -5, 0.3, 5, 10);
+    box(wood, side * 5.14, 0.68, -5, 0.17, 1.36, 10);
+    box(gold, side * 5.04, 1.4, -5, 0.06, 0.07, 10);
+    box(gold, side * 4.3, 0.012, -5, 0.09, 0.03, 10);
+    glow(box(white, side * 2, 4.82, -4, 1.4, 0.12, 4), 1.6);
+  }
+  box(wood, -2.1, 2, -9.45, 5.9, 4, 0.85);
+  box(navy, -2.1, 1.68, -8.95, 3.6, 3.36, 0.2);
+  for (const side of [-1, 1]) {
+    box(0xa9bac5, -2.1 + side * 0.82, 1.56, -8.8, 1.59, 3.12, 0.13);
+    box(gold, -2.1 + side * 1.76, 1.68, -8.78, 0.08, 3.36, 0.12);
+    box(gold, 0.22, 1.47 + side * 0.15, -8.96, 0.14, 0.14, 0.15);
+  }
+  sign(hall, "Elevator  ·  " + deck.number, -2.1, 3.72, -8.75, 3.56, 0.67);
+  for (let i = 0; i < 11; i++) {
+    const h = (i + 1) * 0.23;
+    box(wood, 3, h / 2, -6.6 - i * 0.29, 3, h, 0.3);
+    box(gold, 3, h, -6.46 - i * 0.29, 3, 0.045, 0.04);
+  }
+  for (const x of [1.5, 4.5])
+    box(navy, x, 2.29, -8.06, 0.09, 0.1, 4.06).rotation.x = 0.67;
+  sign(hall, "Stairs", 3, 3.9, -8.66, 2.86, 0.62);
+  sign(hall, "Elevator  •  Stairs", 0, 4.21, 0.1, 5.7, 0.92);
+  batch(hall);
+}
+// View from the entrance: dressing table on the left, bed to the right,
+// seating at the far end and an uninterrupted path down the middle.
+function furnishCabin({ box, ball, pole }, balcony) {
+  const walnut = 0x553729,
+    linen = 0xfffcf3,
+    sand = 0xcdb79c,
+    brass = 0xc59342,
+    ochre = 0xce792e,
+    slate = 0x345364;
+  box(0x978579, 0, 0.017, -4.92, 13.2, 0.032, 5.94);
+  box(0xc0ab92, 0, 0.04, -4.58, 4.7, 0.024, 4.93);
+  for (const x of [-2.22, 2.22]) box(sand, x, 0.057, -4.58, 0.06, 0.018, 4.92);
+  // Padded headboard, folded duvet and two pairs of pillows.
+  box(walnut, 6.43, 2, -3.72, 0.24, 4, 3.5);
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 3; j++)
+      box(sand, 6.24, 1.09 + j * 0.86, -2.69 - i * 0.7, 0.17, 0.838, 0.68);
+  box(walnut, 4.31, 0.32, -3.75, 3.86, 0.56, 2.5);
+  box(linen, 4.25, 0.73, -3.75, 3.92, 0.38, 2.59);
+  box(0xf5ece2, 3.77, 0.98, -3.75, 3.04, 0.21, 2.65);
+  box(linen, 4.88, 1.11, -3.75, 0.46, 0.11, 2.65);
+  for (const side of [-1, 1]) {
+    const z = -3.75 + side * 0.62;
+    ball(linen, 5.76, 1.22, z, 0.37, 0.47, 0.65).rotation.z = -0.26;
+    ball(brass, 5.38, 1.18, z, 0.23, 0.34, 0.49).rotation.z = -0.22;
+    for (const h of [1.66, 2.18])
+      glow(ball(0xffe598, 6.03, h, -3.75 + side * 1.49, 0.16, 0.13, 0.13), 1.2);
+  }
+  // Walnut vanity with a round, illuminated mirror and stool.
+  box(walnut, -4.45, 2, -3.56, 0.22, 4, 3.05);
+  box(walnut, -5.5, 2, -2.12, 2.15, 4, 0.28);
+  box(sand, -3.87, 0.95, -3.56, 1.13, 0.13, 2.97);
+  for (const z of [-2.2, -4.9]) box(walnut, -3.88, 0.49, z, 1.05, 0.95, 0.12);
+  glow(ball(0xffdd92, -4.29, 2.06, -3.57, 0.1, 0.92, 0.92), 1.25);
+  ball(0x9eb6bf, -4.23, 2.06, -3.57, 0.11, 0.85, 0.85);
+  pole(walnut, -2.93, 0.29, -3.52, 0.26, 0.52, 0.26);
+  pole(sand, -2.93, 0.59, -3.52, 0.45, 0.19, 0.45);
+  // Hospitality tray and coffee service.
+  box(walnut, -3.87, 1.04, -4.61, 0.86, 0.06, 0.57);
+  for (const x of [-4.07, -3.72]) {
+    pole(linen, x, 1.09, -4.61, 0.156, 0.032, 0.156);
+    pole(linen, x, 1.205, -4.61, 0.112, 0.22, 0.112);
+    pole(walnut, x, 1.318, -4.61, 0.092, 0.012, 0.092);
+  }
+  for (const z of [-2.34, -4.8]) box(brass, -3.32, 0.8, z, 0.07, 0.09, 0.23);
+  // Lounge, cocktail table, framed seascape and folded drapes.
+  box(sand, 4.24, 0.4, -6.98, 3.84, 0.7, 1.47);
+  box(sand, 4.24, 1.04, -7.55, 3.84, 1.06, 0.37);
+  for (const x of [3.03, 4.24, 5.45]) {
+    box(linen, x, 0.81, -6.82, 1.17, 0.25, 1.15);
+    ball(
+      x === 4.24 ? slate : ochre,
+      x,
+      1.23,
+      -7.13,
+      0.48,
+      0.4,
+      0.19,
+    ).rotation.x = -0.21;
+  }
+  box(walnut, 4.2, 2.66, -7.8, 2.96, 1.44, 0.08);
+  box(0xa4d6de, 4.2, 2.66, -7.74, 2.82, 1.31, 0.05);
+  box(slate, 4.2, 2.33, -7.69, 2.82, 0.5, 0.05);
+  ball(0xffcd78, 4.92, 2.87, -7.67, 0.21, 0.21, 0.04);
+  box(walnut, -3.27, 0.58, -6.84, 1.64, 0.29, 1.26);
+  for (const x of [-3.97, -2.57]) box(brass, x, 0.31, -6.84, 0.065, 0.6, 1.07);
+  pole(slate, -3.18, 0.91, -6.83, 0.148, 0.38, 0.148);
+  for (const side of [-1, 1]) {
+    ball(
+      0x577951,
+      -3.18 + side * 0.1,
+      1.22,
+      -6.83,
+      0.074,
+      0.26,
+      0.079,
+    ).rotation.z = -side * 0.58;
+    box(ochre, -4.87, 0.93, -6.63 + side * 0.76, 1.31, 0.47, 0.16);
+    box(sand, 4.24 + side * 1.9, 0.82, -6.98, 0.21, 0.71, 1.49);
+  }
+  box(ochre, -4.87, 0.52, -6.63, 1.31, 0.83, 1.61);
+  box(ochre, -5.46, 1.03, -6.63, 0.36, 1.21, 1.61);
+  for (const x of [-1, 1]) {
+    for (let i = 0; i < 5; i++)
+      pole(
+        i % 2 ? walnut : sand,
+        x * (1.78 + i * 0.11),
+        1.97,
+        -6.62,
+        0.091,
+        3.94,
+        0.14,
+      );
+    glow(box(0xffdf94, x * 2.38, 3.9, -4.81, 0.1, 0.08, 4.96), 1.3);
+  }
+  for (const z of [-2.4, -7.24]) box(0xffdf94, 0, 3.9, z, 4.82, 0.08, 0.12);
+  if (!balcony) {
+    box(walnut, 0, 1.98, -7.74, 3.44, 3.96, 0.18);
+    for (const x of [-0.83, 0.83])
+      box(0x846149, x, 1.98, -7.62, 1.61, 3.85, 0.08);
+  }
+}
 function buildStop(root, s, deck) {
   const section = group(root, s.x / 20, 0, 0);
   let g = section;
@@ -743,19 +880,44 @@ function buildStop(root, s, deck) {
   const t = s.type,
     n = s.number,
     accent = [coral, mint, blue, 0xb64371][(s.x / 430) % 4];
-  const inside = n <= 5 || (n >= 9 && n <= 14) || n === 18;
+  const inside = enclosed(n);
   if (s.primary) {
     box(inside ? 0xbd7361 : 0xe2ac73, 0, -0.36, 0, 21.51, 0.7, 24);
     flooring(section, inside, n === 8);
     for (const side of [-1, 1]) {
+      if (s === deck.stops[0]) box(white, -10.65, 4, side * 8.6, 0.24, 8, 6.9);
+      if (inside) {
+        if (
+          deck.sections[s.x / 430].some(
+            (stop) => stop.facing === -side && stop.balcony,
+          )
+        )
+          continue;
+        box(white, 0, 4, side * 11.7, 21.51, 8, 0.42);
+        box(wood, 0, 0.82, side * 11.44, 21.51, 1.64, 0.12);
+        box(gold, 0, 1.66, side * 11.42, 21.51, 0.08, 0.14);
+        continue;
+      }
       const z = 11.85 * side;
       for (let i = -5; i <= 5; i++)
         pole(white, i * 2, 0.59, z, 0.047, 1.18, 0.047);
       for (const y of [0.28, 0.68, 1.16])
         box(y > 1 ? wood : white, 0, y, z, 21.52, 0.074, 0.095);
     }
-    if (s === deck.stops[0] || s.x === deck.stops.at(-1).x) {
-      const end = s === deck.stops[0] ? -10.56 : 10.56;
+    if (s.x === deck.stops.at(-1).x && ![15, 16].includes(n)) {
+      box(
+        white,
+        10.62,
+        n === 6 || n === 8 ? 11 : 4,
+        0,
+        0.26,
+        n === 6 || n === 8 ? 22 : 8,
+        24,
+      );
+      sign(section, "Forward lobby  →", 10.45, 3, 0, 5, 0.94).rotation.y =
+        -PI / 2;
+    } else if (s.x === deck.stops.at(-1).x) {
+      const end = 10.56;
       for (let j = -4; j <= 4; j++)
         pole(white, end, 0.56, j * 2.32, 0.05, 1.12, 0.05);
       for (const y of [0.28, 0.68, 1.12])
@@ -766,7 +928,19 @@ function buildStop(root, s, deck) {
   if (s.facing === -1) g.rotation.y = PI;
   if ((n === 6 || n === 8) && s.primary) courtyard(section, s);
   if (inside) {
-    box(white, 0, 4, -9.65, 21.5, 8, 0.45);
+    if (s.balcony) {
+      // Recess the balcony into the hull, with solid partitions on both sides.
+      box(white, 0, 6, -9.65, 21.5, 4, 0.45);
+      for (const side of [-1, 1]) {
+        box(white, side * 6.4, 2, -9.65, 8.7, 4, 0.45);
+        box(white, side * 2.05, 2, -8.14, 0.23, 4, 3.44);
+      }
+      box(wood, 0, 0.018, -8.1, 4, 0.045, 3.5);
+      for (let i = -4; i <= 4; i++)
+        box(white, 0.5 * i, 0.62, -9.72, 0.065, 1.24, 0.065);
+      for (const h of [0.32, 0.72, 1.22])
+        box(h > 1 ? wood : white, 0, h, -9.72, 4.1, 0.085, 0.1);
+    } else box(white, 0, 4, -9.65, 21.5, 8, 0.45);
     for (let j = -3; j <= 3; j++) {
       box(0x32647c, j * 3, 5.8, -9.38, 2.4, 2, 0.16);
       box(white, j * 3, 4.72, -8.95, 2.8, 0.19, 1.1);
@@ -1020,29 +1194,59 @@ function buildStop(root, s, deck) {
   } else {
     const room = t === "room" || t === "spa",
       show = t === "show";
-    box(room ? 0x7cb9c9 : navy, 0, 2, -8, 14, 4, 0.3);
+    if (s.balcony) {
+      for (const side of [-1, 1]) {
+        box(white, side * 4.52, 2, -8, 4.96, 4, 0.3);
+        box(navy, side * 2.05, 1.7, -6.56, 0.14, 3.4, 0.23);
+      }
+      box(navy, 0, 3.67, -6.56, 4.2, 0.7, 0.26);
+    } else box(room ? 0x7cb9c9 : navy, 0, 2, -8, 14, 4, 0.3);
     box(white, 0, 4.2, -5, 14.6, 0.35, 7);
-    for (let j = -7; j <= 7; j++)
-      box(
-        j % 2 ? accent : white,
-        j * 0.95,
-        3.93,
-        -1.58,
-        0.95,
-        0.62,
-        1.42,
-      ).rotation.x = 0.21;
+    if (t !== "room")
+      for (let j = -7; j <= 7; j++)
+        box(
+          j % 2 ? accent : white,
+          j * 0.95,
+          3.93,
+          -1.58,
+          0.95,
+          0.62,
+          1.42,
+        ).rotation.x = 0.21;
     for (const a of [-1, 1]) {
       box(white, 6.72 * a, 2, -4.93, 0.33, 4, 6);
       pole(white, 6.5 * a, 2, -1.83, 0.15, 4, 0.15);
     }
     sign(g, s.name, 0, 4.37, -0.78, 7.2, 1.32);
-    for (const x of [-4.6, 0, 4.6]) {
-      pole(navy, x, 3.68, -3.1, 0.025, 0.67, 0.025);
-      pole(gold, x, 3.27, -3.1, 0.29, 0.23, 0.29);
-      glow(ball(white, x, 3.13, -3.1, 0.187, 0.09, 0.187), 1.65);
+    if (t !== "room")
+      for (const x of [-4.6, 0, 4.6]) {
+        pole(navy, x, 3.68, -3.1, 0.025, 0.67, 0.025);
+        pole(gold, x, 3.27, -3.1, 0.29, 0.23, 0.29);
+        glow(ball(white, x, 3.13, -3.1, 0.187, 0.09, 0.187), 1.65);
+      }
+    if (t === "room") {
+      for (const side of [-1, 1]) {
+        box(white, side * 4, 2, -1.83, 5.44, 4, 0.28);
+        box(wood, side * 4, 0.63, -1.65, 5.44, 1.26, 0.1);
+        box(gold, side * 4, 1.3, -1.59, 5.44, 0.06, 0.08);
+        box(navy, side * 1.32, 1.62, -1.65, 0.14, 3.24, 0.38);
+      }
+      box(white, 0, 3.61, -1.83, 2.6, 0.82, 0.28);
+      box(navy, 0, 3.22, -1.65, 2.8, 0.16, 0.38);
+      const door = group(g, 0, 0, -1.85);
+      root.userData.door = door;
+      const panel = (...args) => {
+        mesh(door, cube, ...args).castShadow = false;
+      };
+      panel(wood, 0, 1.56, 0, 2.56, 3.12, 0.14);
+      for (const side of [-1, 1]) {
+        panel(0x89432e, 0, 1.58, side * 0.08, 2.16, 2.72, 0.04);
+        panel(gold, 0.92, 1.46, side * 0.14, 0.14, 0.46, 0.08);
+        panel(gold, 0.8, 1.48, side * 0.21, 0.36, 0.07, 0.1);
+      }
     }
-    if (room) {
+    if (t === "room") furnishCabin({ box, ball, pole }, s.balcony);
+    else if (room) {
       box(wood, -2, 0.35, -6, 4, 0.66, 3.6);
       box(white, -2, 0.77, -6, 4, 0.39, 3.6);
       box(mint, -2, 1, -5.36, 4.08, 0.14, 2.41);
@@ -1056,8 +1260,10 @@ function buildStop(root, s, deck) {
         glow(pole(0xffe2a2, x, 1.67, -7, 0.36, 0.48, 0.36), 1.45);
       }
       box(white, -2, 1.08, -4.87, 4.12, 0.04, 0.23);
-      box(wood, 4, 1.56, -7.7, 2.5, 3.12, 0.28);
-      ball(gold, 4.8, 1.42, -7.5, 0.11, 0.11, 0.11);
+      if (!s.balcony) {
+        box(wood, 4, 1.56, -7.7, 2.5, 3.12, 0.28);
+        ball(gold, 4.8, 1.42, -7.5, 0.11, 0.11, 0.11);
+      }
     } else if (s.name === "Spotlight Karaoke") {
       box(0x48245c, 0, 0.24, -6.2, 12, 0.48, 3.44);
       box(gold, 0, 0.41, -4.46, 12, 0.074, 0.08);
@@ -1194,7 +1400,7 @@ function release(root) {
 export function createShip(canvas) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(60, 1, 0.06, 195);
+    camera = new T.PerspectiveCamera(60, 1, 0.06, 360);
   scene.fog = new T.FogExp2(0xb9eeff, 0.016);
   const updateLight = illuminate(scene, renderer);
   const ocean = water(scene, true);
@@ -1219,7 +1425,7 @@ export function createShip(canvas) {
   return function draw(world) {
     const { player: p, people, time, yaw, pitch } = world;
     const n = world.deck.number;
-    updateLight(world, n <= 5 || (n >= 9 && n <= 14) || n === 18);
+    updateLight(world, enclosed(n));
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       r = Math.min(devicePixelRatio, 1.65, Math.sqrt(1250000 / (w * h)));
@@ -1253,29 +1459,27 @@ export function createShip(canvas) {
       renderer.render(scene, camera);
       return;
     }
-    scene.fog.density = 0.016;
+    scene.fog.density = enclosed(n) ? 0.003 : 0.006;
+    if (enclosed(n)) scene.fog.color.set(world.evening ? 0xb68477 : 0xffe7c0);
     if (deck !== world.deck) {
       if (level) release(level);
       level = group(scene);
       deck = world.deck;
       segments.clear();
-    }
-    const pos = p.x / 20,
-      z = (p.y - 77) / 10;
-    for (const s of deck.stops) {
-      const near = Math.abs(s.x / 20 - pos) < 39;
-      if (near && !segments.has(s)) {
+      buildLobby(level, deck);
+      for (const s of deck.stops) {
         const section = group(level);
         buildStop(section, s, deck);
         segments.set(s, section);
-      } else if (!near && segments.has(s)) {
-        release(segments.get(s));
-        segments.delete(s);
       }
     }
-    for (const segment of segments.values())
-      if (segment.userData.carousel)
-        segment.userData.carousel.rotation.y = time * 0.78;
+    const pos = p.x / 20,
+      z = (p.y - 77) / 10;
+    for (const [s, segment] of segments) {
+      const { carousel, door } = segment.userData;
+      if (carousel) carousel.rotation.y = time * 0.78;
+      if (door) door.visible = p.openDoor !== s.id;
+    }
     if (cast !== p.id) {
       if (actors)
         for (const a of actors) {
@@ -1312,7 +1516,11 @@ export function createShip(canvas) {
       prop.visible = !!(sip || sing);
       glass.visible = !sing;
       mic.visible = !!sing;
-      const phase = dance ? beat : a.moving ? sin(a.stride * 0.097) : 0;
+      const phase = dance
+        ? beat
+        : a.moving
+          ? sin(a.stride * 0.097 + Math.max(0, n - 1) * 0.32 * sin(time * 5))
+          : 0;
       g.position.set(
         x,
         (swimming ? -0.74 + 0.066 * sin(time * 4) : 0.05) +
@@ -1321,11 +1529,11 @@ export function createShip(canvas) {
         v,
       );
       g.rotation.y = i
-        ? Math.atan2(pos - x, z - v)
+        ? a.heading
         : dance || sip
           ? yaw + 0.28 * beat
           : a.heading;
-      g.rotation.z = dance ? 0.24 * beat : 0.089 * sway;
+      g.rotation.z = dance ? 0.24 * beat : 0.116 * sway;
       g.rotation.x = trip * 0.55;
       if (dance) g.position.y += 0.11 * Math.abs(beat);
       shadow.visible = !swimming;
@@ -1347,7 +1555,7 @@ export function createShip(canvas) {
       shadow.position.set(x, 0.014, v);
       for (const { arm, leg, s } of limbs) {
         leg.rotation.x = phase * s * (0.58 + n * 0.074) - trip * 0.42;
-        leg.rotation.z = dance ? s * 0.22 : sway * 0.036;
+        leg.rotation.z = dance ? s * 0.22 : sway * 0.073;
         arm.rotation.x = swimming ? 1.4 + s * sin(time * 5) : -0.59 * s * phase;
         arm.rotation.z =
           s * (0.15 + (world.action ? 1.5 : 0.04 * sin(time * 2))) +
@@ -1367,18 +1575,41 @@ export function createShip(canvas) {
     for (let d = 0.35; d < dist; d += 0.16) {
       const x = p.x + 20 * sin(yaw) * d,
         y = p.y + 10 * cos(yaw) * d;
-      if (y < -30 || y > 184 || obstructed(deck, x, y)) {
-        dist = Math.max(0.62, d - 0.32);
+      if (y < -30 || y > 184 || obstructed(deck, x, y, p.openDoor)) {
+        dist = Math.max(0.08, d - 0.32);
         break;
       }
     }
-    const height = 1.23 + (w < h ? 6.5 : 5.3) * sin(pitch);
+    const cabin =
+      world.location.type === "room" &&
+      roomDepth(world.location, p) > 1.8 &&
+      Math.abs(p.x - world.location.x) < 145;
+    if (cabin) dist = 0.08;
+    const close = dist < 1.1;
+    actors[0].g.visible = !close;
+    const height = close ? 1.76 : Math.min(3.72, 1.23 + dist * Math.tan(pitch));
     camera.position.set(pos + sin(yaw) * dist, height, z + cos(yaw) * dist);
     camera.lookAt(
-      pos,
-      world.location.name === "Ultimate Abyss exit" ? 2.34 : 1.18,
-      z,
+      pos - (close ? sin(yaw) : 0),
+      close
+        ? 1.76 - Math.tan(pitch - 0.17)
+        : world.location.name === "Ultimate Abyss exit"
+          ? 2.34
+          : 1.18,
+      z - (close ? cos(yaw) : 0),
     );
+    // Hide a friend only when standing between the camera and the player.
+    for (const [i, friend] of people.entries()) {
+      const dx = (friend.x - p.x) / 20,
+        dz = (friend.y - p.y) / 10;
+      const along = dx * sin(yaw) + dz * cos(yaw);
+      const across = dx * cos(yaw) - dz * sin(yaw);
+      if (along > 0 && along < dist + 0.5 && Math.abs(across) < 0.83) {
+        actors[i + 1].g.visible = actors[i + 1].shadow.visible = false;
+      }
+    }
+    if (p.moving && world.tipsy >= 2)
+      camera.rotateZ(gait(world.tipsy, time).roll);
     renderer.render(scene, camera);
   };
 }

@@ -100,3 +100,15 @@ export function song(id, n) {
     ? "♪ I will alwaaays love… the buffaaaay! ♪"
     : "♪ Take me hoooome, pizza rooooads! ♪";
 }
+
+// A lopsided stride, then a wider weave. Never move an idle player.
+export function gait(stage, time) {
+  const strength = Math.max(0, stage - 1);
+  if (!strength) return { turn: 0, pace: 1, roll: 0 };
+  return {
+    turn:
+      strength * (0.126 * Math.sin(time * 2.5) + 0.052 * Math.sin(time * 4.3)),
+    pace: 1 - strength * 0.055 * (1 + Math.sin(time * 5)),
+    roll: strength * 0.021 * Math.sin(time * 2.5),
+  };
+}

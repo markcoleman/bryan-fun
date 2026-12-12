@@ -207,6 +207,10 @@ export const decks = routes.map(([number, title, rows]) => {
         top,
         side,
         facing,
+        balcony:
+          type === "room" &&
+          number !== 8 &&
+          /^(Suite |Aft suites|Aft balconies)/.test(name),
         primary: j === 0,
       };
     }),
@@ -224,7 +228,13 @@ export const stops = decks.flatMap((d) => d.stops);
 export const deckOf = (stop) => decks.find((d) => d.number === stop.number);
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // Positions use 20 units per metre lengthwise and 10 across the beam.
-export function obstructed(deck, x, y) {
+export const inLobby = (p) => p.x < -215;
+export const adjacentDeck = (deck, direction) =>
+  decks[decks.indexOf(deck) + direction];
+export const roomDepth = (s, p) => (s.facing * (77 - p.y)) / 10 - 2;
+export function obstructed(deck, x, y, openDoor) {
+  if (x < -340 || x > deck.stops.at(-1).x + 190) return true;
+  if (x < -204) return Math.abs(y - 77) > 44;
   const s = nearby(deck, x, y);
   const u = (s.facing * (x - s.x)) / 20,
     v = (s.facing * (y - 77)) / 10 + 2,
@@ -235,6 +245,21 @@ export function obstructed(deck, x, y) {
       (x > s.x + 96 && Math.abs(y - 77) > 6 && Math.abs(y - 77) < 36) ||
       Math.abs(Math.abs(y - 77) - 60) < 16
     );
+  if (s.type === "room") {
+    // The front wall meets both side walls. Only the central sliding door opens.
+    if (
+      a < 7.26 &&
+      Math.abs(v + 1.83) < 0.48 &&
+      (openDoor !== s.id || a > 0.94)
+    )
+      return true;
+    if (a < 7.26 && v < -6.14) return !s.balcony || a > 1.38 || v < -9.1;
+    if (v < -2.1 && a < 7.26) {
+      if (u > 1.96 && v > -5.36) return true; // bed
+      if (u < -2.15 && v > -5.35) return true; // vanity and stool
+      if (v < -5.78 && a > 1.4) return true; // lounge and drapes
+    }
+  }
   if (v > 1) return false;
   if (a > 9.45 && Math.abs(v + 0.97) < 0.52) return true;
   if (a > 8.2 && a < 9.85 && Math.abs(v + 6.2) < 1.1) return true;
@@ -257,18 +282,20 @@ export function obstructed(deck, x, y) {
   if (v < -1.35 && a > 6.06 && a < 7.26) return true;
   if (a > 7.25) return false;
   if (v < -7.18) return true;
-  if (s.type === "room" || s.type === "spa")
-    return v < -3.78 && u < 0.4 && u > -4.4;
+  if (s.type === "room") return false;
+  if (s.type === "spa") return v < -3.78 && u < 0.4 && u > -4.4;
   if (s.type === "show") return v < -2.14;
   if (s.type === "game") return a < 5.77 && v < -4.22;
   return a < 5.85 && v < -1.58;
 }
 export function walk(player, deck, dx, dy, dt) {
   const k = (dt * 138) / Math.max(1, Math.hypot(dx, dy));
-  let x = clamp(player.x + dx * k, -182, deck.stops.at(-1).x + 182);
-  if (obstructed(deck, x, player.y)) x = player.x;
-  let y = clamp(player.y + dy * k * 0.5, -20, 174);
-  if (obstructed(deck, x, y)) y = player.y;
+  let x = clamp(player.x + dx * k, -340, deck.stops.at(-1).x + 182);
+  if (obstructed(deck, x, player.y, player.openDoor)) x = player.x;
+  const room = nearby(deck, x, player.y);
+  const reach = room.balcony && roomDepth(room, player) > 6.14 ? 111 : 97;
+  let y = clamp(player.y + dy * k * 0.5, 77 - reach, 77 + reach);
+  if (obstructed(deck, x, y, player.openDoor)) y = player.y;
   player.stride += Math.hypot(x - player.x, (y - player.y) * 2);
   player.moving = x !== player.x || y !== player.y;
   Object.assign(player, { x, y });
@@ -331,3 +358,16 @@ export const verbs = {
   slide: "Slide",
   spa: "Relax",
 };
+
+// Friends wait beside the main corridor. Only an invited friend walks along it.
+// Using the longitudinal distance keeps them outside venues and private rooms.
+export function updateFriend(friend, player, invited, dt) {
+  const gap = player.x - friend.x;
+  const distance = invited ? Math.max(0, Math.abs(gap) - 52) : 0;
+  const step = Math.min(distance, dt * 154, dt * distance * 4);
+  friend.moving = step > 0.01;
+  if (!friend.moving) return;
+  friend.x += Math.sign(gap) * step;
+  friend.heading = (Math.sign(gap) * Math.PI) / 2;
+  friend.stride += step;
+}

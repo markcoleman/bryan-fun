@@ -1,5 +1,6 @@
 import {
   special,
+  gait,
   level,
   serve,
   quip,
@@ -12,6 +13,10 @@ import {
 import { CHARACTERS } from "./content.js";
 import {
   decks,
+  updateFriend,
+  inLobby,
+  adjacentDeck,
+  roomDepth,
   nearby,
   stops,
   journal,
@@ -98,11 +103,13 @@ export function setupShip(selected, storage, audio, motion) {
     world.action = 0;
     world.performing = null;
     world.sip = 0;
+    const changedDeck = world.deck !== deck;
     world.deck = deck;
     world.location = stop;
     world.yaw = (stop.facing === 1 ? 0 : Math.PI) - 0.08;
     world.pitch = 0.32;
     Object.assign(world.player, {
+      openDoor: null,
       x: stop.x,
       y: 77,
       heading: world.yaw + Math.PI,
@@ -114,17 +121,23 @@ export function setupShip(selected, storage, audio, motion) {
       world.player.x -= 157;
       world.player.heading = Math.PI / 2;
     }
-    world.people = CHARACTERS.filter(
-      (p) => !p.deckOnly && p.id !== world.player.id,
-    )
-      .slice(0, 2)
-      .map((p, i) => ({
-        ...p,
-        x: stop.x + (i ? 60 : -60),
-        y: 77,
-        stride: 0,
-        face: i ? -1 : 1,
-      }));
+    if (changedDeck)
+      world.people = CHARACTERS.filter(
+        (p) => !p.deckOnly && p.id !== world.player.id,
+      )
+        .slice(0, 2)
+        .map((p, i) => ({
+          ...p,
+          x:
+            p.id === companion
+              ? stop.x - 100
+              : i
+                ? deck.stops.at(-1).x - 92
+                : 92,
+          y: i ? 87 : 67,
+          heading: i ? -2.4 : 0.74,
+          stride: 0,
+        }));
     $("zone").textContent = "D" + deck.number + " · " + deck.title;
     save();
     audio.play("port");
@@ -138,54 +151,52 @@ export function setupShip(selected, storage, audio, motion) {
     audio.play("snack");
     toast(msg);
   }
-  function map() {
+  function land(deck) {
+    arrive(deck.stops[0]);
+    world.yaw = -Math.PI / 2;
+    Object.assign(world.player, { x: -265, heading: Math.PI / 2 });
+    toast("Deck " + deck.number + " · Walk forward to explore");
+  }
+  function map(elevator = false) {
     panel(
-      "Wonder of the Seas",
-      world.visited.length +
-        " / " +
-        stops.length +
-        " stops explored · Choose a deck to travel. This game uses a condensed, approximate layout.",
+      elevator ? "Elevator" : "Decks",
+      "Choose a deck to arrive at its forward lobby.",
     );
+    if (!elevator) button("View current deck plan", () => diagram(world.deck));
     for (const deck of [...decks].reverse()) {
-      const count = deck.stops.filter((s) =>
-        world.visited.includes(s.id),
-      ).length;
       button(
-        deck.number +
-          "  ·  " +
-          deck.title +
-          "   " +
-          count +
-          "/" +
-          deck.stops.length,
-        () => route(deck),
+        "Deck " + deck.number + " · " + deck.title,
+        () => land(deck),
         deck === world.deck,
       );
     }
   }
-  function route(deck) {
+  function lobby() {
     panel(
-      deck.title,
-      "Deck " + deck.number + " · Bow to stern · Tap a destination",
+      "Forward lobby · Deck " + world.deck.number,
+      "Take the stairs one level or choose a deck in the elevator.",
     );
-    button("← All decks", map);
-    button("View original deck plan", () => diagram(deck));
-    for (const stop of deck.stops)
-      button(
-        (world.visited.includes(stop.id) ? "✓  " : "") +
-          stop.name +
-          " · " +
-          stop.side,
-        () => arrive(stop),
-        stop === world.location,
-      );
+    button("Elevator", () => map(true));
+    for (const direction of [1, -1]) {
+      const deck = adjacentDeck(world.deck, direction);
+      if (deck)
+        button(
+          "Stairs " +
+            (direction > 0 ? "up" : "down") +
+            " · Deck " +
+            deck.number +
+            " · " +
+            deck.title,
+          () => land(deck),
+        );
+    }
   }
   function diagram(deck) {
     panel(
       "Deck " + deck.number,
       "2021 plan · Tap the diagram to travel to the nearest game stop. Gold marks your current stop.",
     );
-    button("← Destinations", () => route(deck));
+    button("← Decks", () => map());
     const map = document.createElement("div");
     map.className = "plan";
     const image = new Image();
@@ -245,11 +256,16 @@ export function setupShip(selected, storage, audio, motion) {
       "Tipsy Mode",
       n
         ? moods[n] +
-            " · Next stage in " +
+            " · " +
+            n +
+            "/4 · Drops one level in " +
             seconds +
             "s. Rest in a cabin to feel steady immediately."
-        : "Bar specials change your walk and dialogue. Each drink adds one minute of game time. All other drinks are alcohol-free.",
+        : "Choose a bar special to fill one segment. At 2/4 you start to weave. Each segment wears off after a minute.",
     );
+    const bar = world.location;
+    if (special(player.id, bar.name) && n < 4 && !inLobby(player))
+      offerSpecial(bar);
     if (n) button("Dance with the crew", () => perform(false));
     button("Spotlight Karaoke · Deck 5", () =>
       arrive(stops.find((s) => s.name === "Spotlight Karaoke")),
@@ -314,11 +330,23 @@ export function setupShip(selected, storage, audio, motion) {
     button("How to explore", () =>
       panel(
         "All aboard",
-        "Walk with arrows, WASD, the pad. Drag to look around or turn with Q and R. E uses a venue, T talks to a friend, M opens decks.  Try the Rising Tide Bar on 5 or 8, or slide from 16 to 6. Rest in a cabin to change the time of day.",
+        "Walk with arrows, WASD, the pad. Drag to look around or turn with Q and R. E uses a venue, T talks to a friend, M opens decks. Walk to the forward lobby for the elevator and stairs. Use E to open cabin doors, then walk inside.  Try the Rising Tide Bar on 5 or 8, or slide from 16 to 6. Rest in a cabin to change the time of day.",
       ),
     );
     button("Return to boarding", () => dialog.close());
   }
+  $("talk").textContent = "Friends";
+  $("talk").onclick = () => {
+    panel(
+      "Friends",
+      "Choose a friend to chat or invite one to walk with you. They’ll wait outside your room.",
+    );
+    for (const person of world.people)
+      button(
+        person.name + (person.id === companion ? " · Walking together" : ""),
+        () => chat(person),
+      );
+  };
   function chat(p) {
     const [item, place, line] = requests[p.id],
       done = world.quests.includes(p.id);
@@ -462,8 +490,29 @@ export function setupShip(selected, storage, audio, motion) {
     );
   }
   function use() {
+    if (inLobby(world.player)) return lobby();
     const s = world.location,
       { name, type, options } = s;
+    if (type === "room") {
+      const p = world.player,
+        depth = roomDepth(s, p);
+      if (
+        (depth < 1.83 && Math.abs(p.x - s.x) > 50) ||
+        Math.abs(p.x - s.x) > 125 ||
+        depth < -2.1
+      )
+        return toast("Walk to the door of " + name);
+      if (Math.abs(depth - 1.83) < 0.48)
+        return toast("Step clear of the doorway");
+      const toggle = () => {
+        p.openDoor = p.openDoor === s.id ? null : s.id;
+        audio.play("port");
+        back();
+      };
+      if (depth < 1.83) return toggle();
+      panel(name, "Close the door for privacy or rest here.");
+      button(p.openDoor === s.id ? "Close door" : "Open door", toggle);
+    }
     if (type === "game") {
       panel(name, "Pick a cabinet. Match the cards or test your timing.");
       if (name === "Spotlight Karaoke")
@@ -473,7 +522,8 @@ export function setupShip(selected, storage, audio, motion) {
       return;
     }
     if (type === "sport") return challenge(s);
-    panel(name, "Deck " + s.number + " · " + world.deck.title);
+    if (type !== "room")
+      panel(name, "Deck " + s.number + " · " + world.deck.title);
     if (["food", "bar", "shop"].includes(type)) {
       const crew = ["Mia", "Theo", "Ana"][(s.x / 430) % 3];
       sheet.querySelector("p").textContent =
@@ -518,8 +568,7 @@ export function setupShip(selected, storage, audio, motion) {
         world.evening ? "Sleep until morning" : "Rest until sunset",
         () => {
           world.party.until = 0;
-          world.tipsy = 0;
-          $("mood").hidden = true;
+
           world.action = 0;
           world.performing = null;
           world.evening = !world.evening;
@@ -559,8 +608,9 @@ export function setupShip(selected, storage, audio, motion) {
             : "Steady on your feet again!",
         );
       world.tipsy = n;
-      $("mood").hidden = !n;
-      $("mood").textContent = moods[n] + " · " + n + "/4  ♫";
+      $("mood").hidden = !adult(p.id);
+      $("mood").textContent = (n ? moods[n] : "Tipsy Mode") + " · " + n + "/4";
+      $("mood").style.setProperty("--level", 25 * n + "%");
     }
     if (game) {
       game.phase += dt * (3.8 + game.score * 0.65);
@@ -581,11 +631,10 @@ export function setupShip(selected, storage, audio, motion) {
       world.yaw +=
         (Number(held.has("turnLeft")) - held.has("turnRight")) * dt * 2.35;
       const { yaw } = world;
-      const stumble =
-        motion() && n >= 2 ? (n - 1) * 0.088 * Math.sin(world.time * 3.35) : 0;
-      const direction = yaw + stumble;
-      const vx = dx * Math.cos(direction) + dy * Math.sin(direction),
-        vz = dy * Math.cos(direction) - dx * Math.sin(direction);
+      const { turn, pace } = gait(motion() ? n : 0, world.time);
+      const direction = yaw + turn;
+      const vx = pace * (dx * Math.cos(direction) + dy * Math.sin(direction)),
+        vz = pace * (dy * Math.cos(direction) - dx * Math.sin(direction));
       for (let left = dt; left > 0; left -= 1 / 120)
         walk(p, deck, vx, vz, Math.min(left, 1 / 120));
       if (p.moving) p.heading = Math.atan2(vx, vz);
@@ -594,45 +643,18 @@ export function setupShip(selected, storage, audio, motion) {
         world.location = stop;
         save();
       }
-      world.people.forEach((person, i) => {
-        const side = i ? 1 : -1;
-        const axial = Math.abs(Math.sin(yaw)) > 0.7;
-        const narrow = stop.name === "Central Park";
-        person.y = axial
-          ? 77 + side * (narrow ? 12 : 20)
-          : 77 - stop.facing * (i ? 15 : 6);
-        const goal = axial
-          ? p.x - Math.sin(yaw) * (i ? 67 : 44)
-          : companion === person.id
-            ? p.x + side * 33
-            : p.x +
-              side * (innerWidth < 600 ? 38 : 63) +
-              Math.sin(world.time * 0.9 + i) * 21;
-        const delta = clamp(
-          clamp(goal, -186, deck.stops.at(-1).x + 186) - person.x,
-          -dt * 190,
-          dt * 190,
-        );
-        person.x += delta;
-        person.stride += Math.abs(delta);
-        person.moving = Math.abs(delta) > dt * 12;
-        person.face = person.moving
-          ? Math.sign(delta)
-          : Math.sign(p.x - person.x) || 1;
-      });
-      const friend = world.people
-        .slice()
-        .sort((a, b) => Math.abs(p.x - a.x) - Math.abs(p.x - b.x))[0];
-      const text =
-        verbs[stop.type] +
-        " · " +
-        stop.name +
-        (deck.sections[stop.x / 430].length > 1 ? " · " + stop.side : "");
+      for (const person of world.people)
+        updateFriend(person, p, person.id === companion, dt);
+      if (p.openDoor !== stop.id) p.openDoor = null;
+      const text = inLobby(p)
+        ? "Elevator & stairs"
+        : stop.type === "room" && roomDepth(stop, p) < 1.83
+          ? (p.openDoor === stop.id ? "Close" : "Open") + " · " + stop.name
+          : verbs[stop.type] +
+            " · " +
+            stop.name +
+            (deck.sections[stop.x / 430].length > 1 ? " · " + stop.side : "");
       if ($("use").textContent !== text) $("use").textContent = text;
-      if ($("talk").textContent !== "Talk · " + friend.name) {
-        $("talk").textContent = "Talk · " + friend.name;
-        $("talk").onclick = () => chat(friend);
-      }
     }
     if (
       sheet.hidden ||
@@ -704,7 +726,9 @@ export function setupShip(selected, storage, audio, motion) {
       e.preventDefault();
       held.add(dir);
     } else if (!e.repeat && !world.overview)
-      ({ KeyE: use, KeyM: map, KeyT: () => $("talk").click() })[e.code]?.();
+      ({ KeyE: use, KeyM: () => map(), KeyT: () => $("talk").click() })[
+        e.code
+      ]?.();
   };
   dialog.onkeyup = (e) => held.delete(directions[e.code]);
   dialog.oncancel = (e) => {
@@ -723,7 +747,7 @@ export function setupShip(selected, storage, audio, motion) {
     $("overview").textContent = world.overview ? "Walk" : "Ship";
     toast(world.overview ? "Drag to orbit · Walk to return" : "Back on deck");
   };
-  $("guide").onclick = map;
+  $("guide").onclick = () => map();
   $("book").onclick = book;
   $("use").onclick = use;
   $("leave").onclick = () => dialog.close();
