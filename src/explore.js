@@ -26,7 +26,18 @@ import {
   requests,
   verbs,
 } from "./ship.js";
-import { createShip } from "./ship-art.js";
+
+// Yaw and sideways displacement frame the landmark when arriving from a deck pin.
+const arrivalViews = new Map([
+  ["pool", [0.46, 24]],
+  ["ride", [0.35, 50]],
+  ["Café Promenade", [0.35, 50]],
+  ["Johnny Rockets", [0.29, 46]],
+  ["Boardwalk Dog House", [0.22, 34]],
+  ["Sugar Beach", [0.19, 27]],
+  ["Ultimate Abyss", [0.53, 54]],
+  ["Wonder Dunes", [0.22, 36]],
+]);
 
 export function setupShip(selected, storage, audio, motion) {
   const $ = (id) => document.getElementById(id);
@@ -115,7 +126,15 @@ export function setupShip(selected, storage, audio, motion) {
       heading: world.yaw + Math.PI,
       moving: false,
     });
-    if (stop.name === "Ultimate Abyss exit" || stop.name === "Central Park") {
+    const view = arrivalViews.get(stop.name) ?? arrivalViews.get(stop.type);
+    if (view) {
+      world.yaw -= view[0];
+      world.player.x -= stop.facing * view[1];
+      world.player.heading = world.yaw + Math.PI;
+    }
+    if (
+      ["Ultimate Abyss exit", "Central Park", "AquaTheater"].includes(stop.name)
+    ) {
       world.yaw = -Math.PI / 2;
       world.pitch = 0.22;
       world.player.x -= 157;
@@ -596,7 +615,7 @@ export function setupShip(selected, storage, audio, motion) {
   let animation, lastWidth, lastHeight;
   function frame(now) {
     if (!dialog.open) return;
-    const dt = Math.min(0.12, (now - last) / 1000);
+    const dt = clamp((now - last) / 1000, 0, 0.12);
     last = now;
     const { player: p, deck } = world;
     const n = mood();
@@ -617,15 +636,17 @@ export function setupShip(selected, storage, audio, motion) {
       game.x = (1 - Math.cos(game.phase)) / 2;
       game.marker.style.left = game.x * 100 + "%";
     }
+    if (sheet.hidden) {
+      world.time += dt;
+      if (world.time > until) $("notice").textContent = "";
+    }
     if (sheet.hidden && world.overview) {
       world.orbit +=
         (Number(held.has("turnLeft")) - held.has("turnRight")) * dt * 2;
     } else if (sheet.hidden) {
-      world.time += dt;
       world.sip = Math.max(0, world.sip - dt);
       if (!world.action) world.performing = null;
       world.action = Math.max(0, world.action - dt);
-      if (world.time > until) $("notice").textContent = "";
       let dx = Number(held.has("right")) - held.has("left"),
         dy = Number(held.has("down")) - held.has("up");
       world.yaw +=
@@ -741,8 +762,8 @@ export function setupShip(selected, storage, audio, motion) {
   $("overview").onclick = () => {
     clear();
     world.overview = !world.overview;
-    world.orbit = 0.96;
-    world.tilt = 0.56;
+    world.orbit = -0.59;
+    world.tilt = 0.29;
     dialog.classList.toggle("orbit", world.overview);
     $("overview").textContent = world.overview ? "Walk" : "Ship";
     toast(world.overview ? "Drag to orbit · Walk to return" : "Back on deck");
@@ -752,7 +773,7 @@ export function setupShip(selected, storage, audio, motion) {
   $("use").onclick = use;
   $("leave").onclick = () => dialog.close();
   $("explore").disabled = false;
-  $("explore").onclick = () => {
+  $("explore").onclick = async () => {
     audio.unlock();
     const char = selected();
     key = "bbcd:ship:v1:" + char.id;
@@ -767,14 +788,25 @@ export function setupShip(selected, storage, audio, motion) {
       action: 0,
     };
     companion = null;
-    if (!render)
+    const launch = $("explore");
+    if (!render) {
+      const label = launch.textContent;
+      launch.disabled = true;
+      launch.textContent = "Boarding the ship…";
       try {
-        render = createShip(canvas);
+        const { createShip } = await import("./ship-art.js");
+        render = await createShip(canvas);
       } catch (error) {
         console.error(error);
-        alert("Enable WebGL 2 or hardware acceleration to explore in 3D.");
+        alert(
+          "The 3D ship could not load. Check the connection and WebGL support, then try again.",
+        );
         return;
+      } finally {
+        launch.disabled = false;
+        launch.textContent = label;
       }
+    }
     dialog.showModal();
     arrive(world.location);
     toast("Drag to look · WASD to walk · E to interact");

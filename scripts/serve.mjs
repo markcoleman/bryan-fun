@@ -13,6 +13,7 @@ const types = {
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".webp": "image/webp",
+  ".glb": "model/gltf-binary",
 };
 createServer(async (req, res) => {
   try {
@@ -26,8 +27,9 @@ createServer(async (req, res) => {
       ? resolve(path, "index.html")
       : path;
     const body =
-      root === resolve(".") && file === resolve("src/deck.js")
-        ? await bundleDeck()
+      root === resolve(".") &&
+      [resolve("src/deck.js"), resolve("src/ship-art.js")].includes(file)
+        ? await bundleDeck(file)
         : await readFile(file);
     res.writeHead(200, {
       "Content-Type": types[extname(file)] || "application/octet-stream",

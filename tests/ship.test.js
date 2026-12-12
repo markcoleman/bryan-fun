@@ -13,6 +13,7 @@ import {
   obstructed,
   inLobby,
   roomDepth,
+  swimSurface,
 } from "../src/ship.js";
 
 test("Every destination can be walked to and has an action", () => {
@@ -182,5 +183,101 @@ test("Cabin furniture flanks a clear central aisle", () => {
     assert.ok(blocked(-3.2, 3.6));
     assert.ok(blocked(4, 6.1));
     for (let z = 0; z < 6.1; z += 0.1) assert.ok(!blocked(0, z));
+  }
+});
+
+test("The promenade car leaves a walkable aisle, and its display footprint blocks approach", () => {
+  const s = stops.find((stop) => stop.name === "Café Promenade");
+  const deck = deckOf(s);
+  assert.equal(obstructed(deck, s.x + 3.1 * 20, 77 + 2.75 * 10), true);
+  assert.equal(obstructed(deck, s.x + 3.1 * 20, 77), false);
+});
+
+test("Dive entries reach open water, and pool corners and whirlpool steps stay dry", () => {
+  for (const s of stops.filter((stop) => stop.type === "pool")) {
+    const y = 77 - 50 * s.facing;
+    assert.equal(obstructed(deckOf(s), s.x, y), false);
+    assert.equal(
+      swimSurface(s, s.x, y),
+      s.name === "Whirlpool" ? 0.621 : 0.153,
+    );
+    assert.equal(swimSurface(s, s.x, 77), null);
+    assert.equal(
+      swimSurface(s, s.x + 5.7 * 20, 77 - 2.1 * 10 * s.facing),
+      null,
+    );
+  }
+});
+
+test("Boardwalk doorways and deck 16 approaches thread between the modeled fixtures", () => {
+  const layouts = [
+    [
+      "Sugar Beach",
+      [
+        [0, 3.63],
+        [2.92, 5.96],
+      ],
+      [
+        [4, 3.63],
+        [0.9, 5.96],
+      ],
+    ],
+    [
+      "Johnny Rockets",
+      [
+        [2.31, 2.34],
+        [0, 4.77],
+      ],
+      [
+        [0, 2.34],
+        [6.7, 4.77],
+      ],
+    ],
+    [
+      "Boardwalk Dog House",
+      [
+        [1.49, 2.14],
+        [0, 3.25],
+      ],
+      [
+        [0, 4.4],
+        [5.43, 2.87],
+      ],
+    ],
+    [
+      "Ultimate Abyss",
+      [
+        [0, 1.6],
+        [3.1, 3.1],
+      ],
+      [
+        [0, 2.4],
+        [4.6, 6.3],
+      ],
+    ],
+    [
+      "Wonder Dunes",
+      [
+        [0, 4.35],
+        [3.1, 1.9],
+      ],
+      [
+        [3.29, 5.01],
+        [-3.54, 4.96],
+      ],
+    ],
+  ];
+  for (const [name, open, blocked] of layouts) {
+    const stop = stops.find((s) => s.name === name);
+    const solid = ([x, depth]) =>
+      obstructed(
+        deckOf(stop),
+        stop.x + x * stop.facing * 20,
+        77 - (depth + 2) * stop.facing * 10,
+      );
+    for (const point of open)
+      assert.equal(solid(point), false, name + " approach " + point);
+    for (const point of blocked)
+      assert.equal(solid(point), true, name + " fixture " + point);
   }
 });
