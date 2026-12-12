@@ -49,7 +49,7 @@ Development art inspector: open `/tools/art-review.html` to inspect poses, props
 
 ## Delivery
 
-`npm run build` creates an allowlisted `dist/` bundle, approximately 2.5 MB including all art. Publish **dist**, not the repository root. The GitHub Pages workflow builds and validates before publishing. Relative paths support a repository subdirectory.
+`npm run build` creates an allowlisted `dist/` bundle, including the 3D modules and deck plans. Publish **dist**, not the repository root. The GitHub Pages workflow builds and validates before publishing. Relative paths support a repository subdirectory.
 
 The same game runs in desktop, mobile, and tablet browsers. Production builds include home-screen install metadata and a content-versioned offline cache. Offline play requires one successful online load. Development stays uncached. Native store apps and cloud synchronization are not included; the previous Expo profile-sync demo and disconnected account prototype have been removed.
 
@@ -70,3 +70,17 @@ The same game runs in desktop, mobile, and tablet browsers. Production builds in
 New scoring uses `bbcd:sketch:v1`; earlier `bbcd:profile:v2` data remains untouched. The old best is shown separately because the scoring systems are not comparable. Corrupt or unavailable storage falls back to an in-memory session.
 
 The `buffet-2` ruleset adds Espresso Rush and full-size crouch clearance. Existing preferences and stamps survive; old scores are preserved as the previous-edition best, and competitive records start separately.
+
+## Explore the ship
+
+Select a character at boarding, then press **Explore in 3D**. Walk with the arrows, WASD, or the on-screen pad. Drag the scene to look around or use Q and R to turn. **E** interacts, **T** talks and **M** opens deck travel. Use **Log** to find friends’ requests or eat and drink what you collect. Rest in a cabin to switch between morning and sunset. The Rising Tide Bar links decks 5 and 8. The Ultimate Abyss connects deck 16 to the Boardwalk.
+
+Exploration progress is saved separately per character under `bbcd:ship:v1:<character>`. The 3D world uses all 15 deck diagrams from the supplied 2021 HappyGayTravel / CruiseDeckPlans PDF. Under **Decks**, select a deck and **View original deck plan** to jump from the diagram to a nearby activity. **Ship** switches to a draggable exterior model. **Walk** returns to your location.
+
+The model compresses distances into walkable sections. Some rooms represent groups of cabins, and some attractions use shared models. The exterior, interiors, menus, activities, access, and day/night lighting are artistic interpretations. The Rising Tide connection on deck 8 is a game stop inferred from the moving bar, which the PDF labels on deck 5. The diagrams predate the ship’s launch and may differ from current sailings. Do not use the game for navigation.
+
+### Tipsy Mode
+
+In 3D, select Barbra or Kyle and open **Log → Tipsy Mode → The Lime & Coconut**. Choose the alcoholic special to drink it immediately. Ordinary bag drinks are alcohol-free. Bryan has no alcohol options.
+
+The badge shows Relaxed, Tipsy, Wobbly or Last call. Each special adds one minute to the cartoon timer. Time passes even while away. At stage four the bar pauses service. Tap the badge to dance, jump to Spotlight Karaoke on deck 5, find a cabin or end the effect. Resting clears the effect. Friends remember the last tipsy performance or stumble. Reduced motion disables the sway and steering effects. The timer is a game mechanic and does not model real intoxication.

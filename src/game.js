@@ -1,3 +1,4 @@
+import { setupShip } from "./explore.js";
 import {
   CHARACTERS,
   MODES,
@@ -610,6 +611,7 @@ function frame(now) {
   }
   if (
     renderer &&
+    !$("ship").open &&
     (renderer.dirty ||
       screen === "playing" ||
       (screen === "home" && motion() && now - lastDraw >= 1000 / 30))
@@ -638,6 +640,7 @@ for (const [id, power] of [
   });
 }
 renderBoarding();
+setupShip(selectedCharacter, storage, audio, motion);
 setScreen("home");
 persist();
 try {
