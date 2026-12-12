@@ -1,3 +1,4 @@
+import { bundleDeck } from "./deck.mjs";
 // A small allowlisted static build. Original art, tests, and prototypes are never published.
 import {
   mkdir,
@@ -16,7 +17,12 @@ await rm(out, { recursive: true, force: true });
 await mkdir(join(out, "assets/cartoon"), { recursive: true });
 for (const name of ["index.html", "manifest.webmanifest", ".nojekyll"])
   await cp(name, join(out, name));
-await cp("src", join(out, "src"), { recursive: true });
+await cp("src", join(out, "src"), {
+  recursive: true,
+  filter: (path) => !/(models|ports|surfaces|heads|deck)\.js$/.test(path),
+});
+await writeFile(join(out, "src/deck.js"), await bundleDeck());
+await cp("node_modules/three/LICENSE", join(out, "three-license.txt"));
 for (const name of await readdir("assets/cartoon"))
   if (
     /\.(webp|png|svg|json)$/.test(name) &&

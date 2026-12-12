@@ -65,10 +65,15 @@
 
       <section class="above-game" id="introLine">
         <p><span class="live-dot"></span> NOW BOARDING: ABSOLUTE NONSENSE</p>
+        <div class="view-switch" role="group" aria-label="Game view">
+          <button id="classicView" aria-pressed="true">Classic</button>
+          <button id="deckView" aria-pressed="false" disabled>3D Deck</button>
+        </div>
         <span id="bestLabel">YOUR BEST <b>0</b></span>
       </section>
 
       <section class="arena" id="arena" aria-label="Cruise Dash game">
+        <canvas id="deckCanvas" aria-hidden="true" hidden></canvas>
         <canvas
           id="gameCanvas"
           tabindex="0"
@@ -98,7 +103,7 @@
             “I heard there were snacks.”
           </div>
           <div class="boarding-label" aria-hidden="true">
-            S.S. POOR DECISIONS <span>↗</span>
+            S.S. POOR DECISIONS <span aria-hidden="true"></span>
           </div>
         </div>
         <div id="playHud" class="play-hud" hidden>
@@ -116,7 +121,9 @@
             id="pauseButton"
             aria-label="Pause game"
           >
-            Ⅱ
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 5v14M16 5v14" style="stroke-width: 3" />
+            </svg>
           </button>
           <div class="streak-ticket" id="streakValue">
             ◎ 0 <span>DONUTS</span>
@@ -158,7 +165,7 @@
             </div>
             <p id="unlockMessage" class="unlock-message" hidden></p>
             <div id="partyResults" hidden></div>
-            <button class="primary" id="retryButton">One more go ↗</button>
+            <button class="primary" id="retryButton">One more go</button>
             <div class="result-actions">
               <button id="shareButton" class="secondary">
                 Challenge a friend</button

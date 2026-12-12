@@ -57,6 +57,9 @@ function persist() {
 function announce(message) {
   $("announcer").textContent = message;
 }
+function cast() {
+  return CHARACTERS.filter((c) => !c.deckOnly || renderer?.deck);
+}
 function selectedCharacter() {
   return CHARACTERS.find((c) => c.id === profile.character) || CHARACTERS[0];
 }
@@ -76,13 +79,14 @@ function renderBoarding() {
     Object.assign(document.createElement("b"), { textContent: profile.best }),
   );
   $("crewOptions").replaceChildren(
-    ...CHARACTERS.map((char) => {
+    ...cast().map((char) => {
+      const name = renderer?.deck && char.id === "kyle" ? "Kyle KP" : char.name;
       const b = document.createElement("button");
       b.className = "crew-card";
       b.setAttribute("aria-pressed", String(profile.character === char.id));
-      b.setAttribute("aria-label", `Play as ${char.name}. ${char.role}`);
+      b.setAttribute("aria-label", `Play as ${name}. ${char.role}`);
       const img = Object.assign(document.createElement("img"), {
-        src: `assets/cartoon/${char.id}-portrait.webp`,
+        src: `assets/cartoon/${char.id}-${renderer?.deck ? "deck" : "portrait"}.webp`,
         alt: "",
         width: 80,
         height: 90,
@@ -90,7 +94,7 @@ function renderBoarding() {
       const copy = document.createElement("span");
       copy.append(
         Object.assign(document.createElement("strong"), {
-          textContent: char.name,
+          textContent: name,
         }),
         Object.assign(document.createElement("small"), {
           textContent: char.role,
@@ -136,14 +140,14 @@ function renderBoarding() {
   $("partySetup").hidden = mode !== "party";
   $("startButton").textContent =
     mode === "party"
-      ? "Let the crew compete ↗"
+      ? "Let the crew compete"
       : mode === "daily"
-        ? "Take today’s departure ↗"
+        ? "Take today’s departure"
         : mode === "practice"
-          ? "Find your sea legs ↗"
+          ? "Find your sea legs"
           : challenge && !challenge.error
-            ? "Take the challenge ↗"
-            : "Let’s make a scene ↗";
+            ? "Take the challenge"
+            : "Let’s make a scene";
   $("challengeNotice").hidden = !challenge;
   if (challenge)
     $("challengeNotice").textContent = challenge.error
@@ -254,10 +258,11 @@ function start({ retry = false } = {}) {
     party = { ...party, index: 0, scores: [] };
     seed = party.seed;
   }
+  const players = cast();
   const runner = party
-    ? CHARACTERS.find(
+    ? players.find(
         (c) => c.name.toLowerCase() === party.names[party.index].toLowerCase(),
-      )?.id || CHARACTERS[party.index % CHARACTERS.length].id
+      )?.id || players[party.index % players.length].id
     : profile.character;
   run = createRun({
     seed,
@@ -279,7 +284,8 @@ function start({ retry = false } = {}) {
   canvas.focus({ preventScroll: true });
   updateHud();
   const name = party ? `${party.names[party.index]}’s turn. ` : "";
-  toast(`${name}Jump the luggage. Duck the gulls.`, 3);
+  if (!renderer.deck || party)
+    toast(`${name}Jump the luggage. Duck the gulls.`, 3);
   if (matchMedia("(max-width:560px)").matches)
     $("arena").scrollIntoView({ block: "nearest", behavior: "instant" });
 }
@@ -287,7 +293,7 @@ function updateHud() {
   if (!run) return;
   $("scoreValue").textContent = run.score;
   $("distanceValue").textContent = `${Math.floor(run.distance)} m`;
-  $("portValue").textContent = PORTS[run.port].place.toUpperCase();
+  $("portValue").textContent = currentPort(run.port).place.toUpperCase();
   $("bestInRun").textContent =
     `${run.mode === "practice" ? "PRACTICE" : "BEST"} ${run.mode === "practice" ? profile.practiceBest : profile.best}`;
   $("streakValue").replaceChildren(
@@ -388,9 +394,9 @@ function showResults() {
     }
     $("partyResults").append(table);
     $("retryButton").textContent = complete
-      ? "Rematch. Same questionable crew ↗"
-      : `Pass to ${party.names[party.index]} →`;
-  } else $("retryButton").textContent = "One more go. Same route ↗";
+      ? "Rematch. Same questionable crew"
+      : `Pass to ${party.names[party.index]}`;
+  } else $("retryButton").textContent = "One more go. Same route";
   announce(
     `Run over. ${run.score} points. ${Math.floor(run.distance)} meters. ${result.newBest ? "New best!" : ""}`,
   );
@@ -581,7 +587,10 @@ function frame(now) {
         audio.play(e.type);
         if (e.type === "boost") toast(POWERUPS[e.power].toast, 2);
         if (e.type === "port")
-          toast(`${PORTS[e.port].name}! ${PORTS[e.port].toast}`, 2.8);
+          toast(
+            `${currentPort(e.port).name}! ${currentPort(e.port).toast}`,
+            2.8,
+          );
         if (e.type === "voyage")
           toast("Voyage complete! The buffet legend sails on.", 3);
         if (e.type === "hit" && run.lives > 0)
@@ -636,6 +645,52 @@ try {
   renderer = new Renderer(canvas, art);
   $("startButton").disabled = false;
   requestAnimationFrame(frame);
+  const deckCanvas = $("deckCanvas"),
+    deckButton = $("deckView"),
+    classic = $("classicView");
+  let deck;
+  function selectView(active) {
+    renderer.deck = active ? deck : null;
+    deckCanvas.hidden = !active;
+    deckButton.setAttribute("aria-pressed", String(active));
+    classic.setAttribute("aria-pressed", String(!active));
+    profile.deck = active;
+    if (!cast().some((c) => c.id === profile.character))
+      profile.character = "bryan";
+    if (screen === "home") renderBoarding();
+    renderer.resize();
+    persist();
+  }
+  function fallback() {
+    selectView(false);
+    deckButton.textContent = "3D unavailable";
+    deckButton.disabled = true;
+    announce("3D needs WebGL 2. Classic view is active.");
+  }
+  async function loadDeck() {
+    deckButton.disabled = true;
+    $("startButton").disabled = true;
+    classic.disabled = true;
+    try {
+      if (!deck) {
+        const { Deck, loadSkins } = await import("./deck.js");
+        deck = new Deck(deckCanvas, art, await loadSkins());
+      }
+      deckButton.disabled = false;
+      selectView(true);
+    } catch (error) {
+      console.warn(error);
+      fallback();
+    } finally {
+      $("startButton").disabled = false;
+      classic.disabled = false;
+    }
+  }
+  deckCanvas.addEventListener("webglcontextlost", fallback);
+  deckButton.disabled = false;
+  deckButton.addEventListener("click", loadDeck);
+  classic.addEventListener("click", () => selectView(false));
+  if (profile.deck) loadDeck();
 } catch (error) {
   $("startButton").textContent = "Reload to finish boarding";
   $("startButton").disabled = false;
@@ -652,4 +707,9 @@ if (
   document.querySelector("meta[name=cruise-build]")
 ) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+
+function currentPort(index) {
+  const port = PORTS[index];
+  return renderer?.deck && port.route ? { ...port, ...port.route } : port;
 }

@@ -1,3 +1,4 @@
+import { CHARACTERS } from "../src/content.js";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -19,10 +20,15 @@ if (new Set(ids).size !== ids.length) throw Error("Duplicate HTML ids");
 const code = await readFile("src/game.js", "utf8");
 for (const [, id] of code.matchAll(/\$\(['"]([^'"]+)['"]\)/g))
   if (!ids.includes(id)) throw Error(`Missing DOM element: ${id}`);
+for (const { id } of CHARACTERS) {
+  await stat(`assets/cartoon/${id}-deck.webp`);
+  await stat(`assets/cartoon/${id}-skin.webp`);
+}
 const frames = JSON.parse(await readFile("assets/cartoon/frames.json", "utf8"));
 for (const [name, poses] of Object.entries(frames.characters)) {
   if (poses.length !== 10) throw Error(`Expected 10 poses: ${name}`);
   await stat(`assets/cartoon/${name}.webp`);
+
   for (const f of poses)
     if (
       f.x < 0 ||
