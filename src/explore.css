@@ -306,11 +306,21 @@ body:has(#ship[open]) {
   position: absolute;
   right: 3%;
   top: max(76px, calc(env(safe-area-inset-top) + 64px));
-  background: #8e3157;
+  background:
+    repeating-linear-gradient(
+        to right,
+        transparent 0 calc(25% - 2px),
+        #511939 calc(25% - 2px) 25%
+      )
+      bottom / 100% 5px no-repeat,
+    linear-gradient(to right, #ffcb57 var(--level), #511939 var(--level))
+      bottom / 100% 5px no-repeat,
+    #8e3157;
+
   color: white;
   border-color: #511939;
   font-size: 13px;
-  padding: 8px 13px;
+  padding: 8px 13px 12px;
 }
 #ship.orbit #mood {
   display: none;

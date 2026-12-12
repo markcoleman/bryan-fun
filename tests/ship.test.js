@@ -8,6 +8,11 @@ import {
   walk,
   verbs,
   deckOf,
+  adjacentDeck,
+  updateFriend,
+  obstructed,
+  inLobby,
+  roomDepth,
 } from "../src/ship.js";
 
 test("Every destination can be walked to and has an action", () => {
@@ -29,8 +34,9 @@ test("Every destination can be walked to and has an action", () => {
     walk(p, deck, 1, 1, 5);
     assert.equal(p.x, deck.stops.at(-1).x + 182);
     assert.equal(p.y, 174);
-    walk(p, deck, -1, -1, 90);
-    assert.equal(p.x, -182);
+    walk(p, deck, 0, -1, 97 / 69);
+    walk(p, deck, -1, 0, 90);
+    assert.equal(p.x, -340);
     assert.ok(p.y >= -20);
   }
 });
@@ -102,5 +108,79 @@ test("Map anchors fit each PDF image and resolve on the intended side", async ()
       [...new Set(stops.filter((s) => s.name === name).map((s) => s.number))],
       levels,
     );
+  }
+});
+
+test("Lobby stairs follow the available levels and end at the top and bottom", () => {
+  for (const [i, deck] of decks.entries()) {
+    assert.equal(adjacentDeck(deck, 1), decks[i + 1]);
+    assert.equal(adjacentDeck(deck, -1), decks[i - 1]);
+    const p = { x: -265, y: 77, stride: 0 };
+    assert.ok(inLobby(p));
+    for (let n = 0; n < 240; n++) walk(p, deck, 1, 0, 1 / 120);
+    assert.ok(p.x > 0);
+    for (let n = 0; n < 240; n++) walk(p, deck, -1, 0, 1 / 120);
+    assert.ok(inLobby(p));
+  }
+});
+test("Cabin doors block both ways and only the open doorway admits a guest", () => {
+  for (const s of stops.filter((s) => s.type === "room")) {
+    const p = { x: s.x, y: 77, stride: 0 };
+    function move(direction, ticks) {
+      for (let n = 0; n < ticks; n++)
+        walk(p, deckOf(s), 0, -s.facing * direction, 1 / 120);
+    }
+    move(1, 100);
+    assert.ok(roomDepth(s, p) < 1.83);
+    p.openDoor = s.id;
+    move(1, 35);
+    assert.ok(roomDepth(s, p) > 2.31);
+    p.openDoor = null;
+    move(-1, 100);
+    assert.ok(roomDepth(s, p) > 1.83);
+    p.openDoor = s.id;
+    move(-1, 60);
+    assert.ok(roomDepth(s, p) < 0);
+    p.x += 40;
+    move(1, 100);
+    assert.ok(roomDepth(s, p) < 1.83);
+  }
+});
+test("Suite balconies open only through the room and end at a railing", () => {
+  for (const s of stops.filter((s) => s.balcony)) {
+    const p = { x: s.x, y: 77 - 50 * s.facing, stride: 0 };
+    for (let i = 0; i < 150; i++) walk(p, deckOf(s), 0, -s.facing, 1 / 120);
+    assert.ok(roomDepth(s, p) > 8.9 && roomDepth(s, p) <= 9.1);
+    for (let i = 0; i < 100; i++) walk(p, deckOf(s), s.facing, 0, 1 / 120);
+    assert.ok(Math.abs(p.x - s.x) <= 28);
+  }
+});
+test("Friends wait by default, follow only by invitation and stay outside cabins", () => {
+  const friend = { x: 0, y: 87, stride: 0, heading: 0 },
+    player = { x: 430, y: 10 };
+  updateFriend(friend, player, false, 1);
+  assert.equal(friend.x, 0);
+  for (let i = 0; i < 600; i++) updateFriend(friend, player, true, 1 / 120);
+  assert.ok(Math.abs(player.x - friend.x - 52) < 1);
+  assert.equal(friend.y, 87);
+  const x = friend.x;
+  player.x = -100;
+  updateFriend(friend, player, false, 1);
+  assert.equal(friend.x, x);
+  assert.equal(friend.moving, false);
+});
+test("Cabin furniture flanks a clear central aisle", () => {
+  for (const s of stops.filter((s) => s.type === "room")) {
+    const blocked = (x, z) =>
+      obstructed(
+        deckOf(s),
+        s.x + x * 20 * s.facing,
+        77 - (z + 2) * 10 * s.facing,
+        s.id,
+      );
+    assert.ok(blocked(4, 3.6));
+    assert.ok(blocked(-3.2, 3.6));
+    assert.ok(blocked(4, 6.1));
+    for (let z = 0; z < 6.1; z += 0.1) assert.ok(!blocked(0, z));
   }
 });

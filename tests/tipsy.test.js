@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { journal, stops } from "../src/ship.js";
 import {
   level,
+  gait,
   serve,
   special,
   stepMs,
@@ -54,4 +55,17 @@ test("Friends remember karaoke after rest and react to the selected character", 
     until: 0,
     memory: null,
   });
+});
+test("Tipsy gait builds progressively and never reverses movement", () => {
+  for (let time = 0; time < 10; time += 0.1) {
+    assert.deepEqual(gait(0, time), { turn: 0, pace: 1, roll: 0 });
+    assert.deepEqual(gait(1, time), gait(0, time));
+    for (let stage = 2; stage <= 4; stage++) {
+      const { pace, turn, roll } = gait(stage, time);
+      assert.ok(pace > 0.65 && pace <= 1);
+      assert.ok(Math.abs(turn) <= 0.54 && Math.abs(roll) < 0.065);
+      assert.ok(Math.abs(turn) >= Math.abs(gait(stage - 1, time).turn));
+    }
+  }
+  assert.ok(gait(2, 0.45).turn > 0 && gait(2, 1.9).turn < 0);
 });
