@@ -1,3 +1,5 @@
+import { inAtrium } from "./promenade-layout.js";
+import { promenadeStone } from "./promenade-materials.js";
 import * as T from "three";
 
 // Shared GPU resources live for the lifetime of the WebGL renderer.
@@ -24,6 +26,7 @@ export function flooring(parent, inside, park, promenade = false) {
       : park
         ? "stone"
         : "teak";
+  if (promenade && !floors.has(style)) floors.set(style, promenadeStone());
   if (!floors.has(style)) {
     const map = texture(1024, 1024, (c) => {
       let seed = 1481;
@@ -73,35 +76,6 @@ export function flooring(parent, inside, park, promenade = false) {
           c.fillStyle = "#dea658";
           c.fillRect(0, y, 1024, 4);
         }
-      }
-      if (promenade) {
-        c.fillStyle = "#e5d4b5";
-        c.fillRect(0, 0, 1024, 1024);
-        for (let y = 0; y < 1024; y += 128) {
-          for (let x = 0; x < 1024; x += 128) {
-            c.strokeStyle = "#c4b399";
-            c.lineWidth = 1;
-            c.strokeRect(x, y, 128, 128);
-            c.fillStyle = "#ae8672";
-            c.save();
-            c.translate(x, y);
-            c.rotate(Math.PI / 4);
-            c.fillRect(-5, -5, 10, 10);
-            c.restore();
-          }
-        }
-        for (const x of [0, 512, 1024])
-          for (const y of [0, 512, 1024]) {
-            c.strokeStyle = "#c2a28b";
-            c.lineWidth = 8;
-            c.beginPath();
-            c.arc(x, y, 184, 0, Math.PI * 2);
-            c.stroke();
-            c.lineWidth = 2;
-            c.beginPath();
-            c.arc(x, y, 197, 0, Math.PI * 2);
-            c.stroke();
-          }
       }
       for (let j = 0; j < 64000; j++) {
         c.fillStyle = j % 2 ? "#00000011" : "#ffffff17";
@@ -266,6 +240,7 @@ export function illuminate(scene, renderer) {
     const park = deck.number === 8,
       boardwalk = deck.number === 6;
     const covered = inside && !overview;
+    const atrium = covered && inAtrium(deck, player.x);
     clock.value = time;
     underway.value = Number(!!overview);
     twilight.value = Number(evening);
@@ -285,16 +260,22 @@ export function illuminate(scene, renderer) {
     }
     const factor = overview ? 2.6 : 1;
     key.position.set(
-      x - 19 * factor,
+      x - (atrium ? 3 : 19) * factor,
       (covered ? 34 : evening ? 14 : 32) * factor,
-      z + (park || boardwalk ? 6 : 15) * factor,
+      z + (atrium ? 2 : park || boardwalk ? 6 : 15) * factor,
     );
     key.target.position.set(x, 0, z);
-    key.color.set(covered ? 0xffe5c8 : evening ? 0xff9b62 : 0xffebca);
-    key.intensity = covered ? 1.55 : evening ? 1.72 : 2.36;
-    ambient.color.set(covered ? 0xece4d8 : evening ? 0xabb5ff : 0xd2eaff);
-    ambient.groundColor.set(evening ? 0x966b91 : covered ? 0xc59f83 : 0xe8c398);
-    ambient.intensity = covered ? 1.65 : evening ? 1.28 : 1.63;
+    key.color.set(
+      atrium ? 0xe0f5ff : covered ? 0xffe5c8 : evening ? 0xff9b62 : 0xffebca,
+    );
+    key.intensity = atrium ? 0.88 : covered ? 1.55 : evening ? 1.72 : 2.36;
+    ambient.color.set(
+      atrium ? 0xb6d4ed : covered ? 0xece4d8 : evening ? 0xabb5ff : 0xd2eaff,
+    );
+    ambient.groundColor.set(
+      atrium ? 0x9b8193 : evening ? 0x966b91 : covered ? 0xc59f83 : 0xe8c398,
+    );
+    ambient.intensity = atrium ? 1.17 : covered ? 1.65 : evening ? 1.28 : 1.63;
     rim.color.set(evening ? 0xb3c6ff : 0xb7eaff);
     rim.intensity = evening ? 0.78 : 0.49;
     // Follow the nearest fixture along the walkway, fading out between sections.
@@ -304,9 +285,19 @@ export function illuminate(scene, renderer) {
     );
     lamp.position.set(location.x / 20, 3.75, -location.facing * 3.2);
     lamp.intensity = overview ? 0 : reach * (covered || evening ? 20 : 2);
-    accent.color.set(park ? 0x52ccfe : 0xb367ff);
+    accent.color.set(
+      atrium
+        ? Math.sin(x * 0.11) > 0
+          ? 0xf35dca
+          : 0x58e5ff
+        : park
+          ? 0x52ccfe
+          : 0xb367ff,
+    );
     accent.position.set(location.x / 20 + 4, 4, 4.6);
-    accent.intensity = overview ? 0 : reach * (evening ? 33 : covered ? 7 : 0);
+    accent.intensity = overview
+      ? 0
+      : reach * (atrium ? (evening ? 51 : 34) : evening ? 33 : covered ? 7 : 0);
   };
 }
 

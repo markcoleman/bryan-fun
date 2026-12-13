@@ -1325,6 +1325,7 @@ def visitors():
 def build(output):
     # Blender's -P and MCP both run scripts outside the normal package search path.
     venues = run_path(str(Path(__file__).with_name("ship_venues.py")))["VENUES"]
+    venues.update(run_path(str(Path(__file__).with_name("ship_promenade.py")))["VENUES"])
     collection = bpy.data.collections.new("Wonder model export")
     bpy.context.scene.collection.children.link(collection)
     models = [

@@ -1,3 +1,4 @@
+import { galleryHeight } from "./promenade-layout.js";
 import {
   special,
   gait,
@@ -31,6 +32,7 @@ import {
 const arrivalViews = new Map([
   ["pool", [0.46, 24]],
   ["ride", [0.35, 50]],
+  ["Starbucks", [1.04, 133]],
   ["Café Promenade", [0.35, 50]],
   ["Johnny Rockets", [0.29, 46]],
   ["Boardwalk Dog House", [0.22, 34]],
@@ -104,6 +106,23 @@ export function setupShip(selected, storage, audio, motion) {
     sheet.append(h, p);
     sheet.scrollTop = 0;
   }
+  function setLookout(view) {
+    world.lookout = view;
+    world.lookoutHeading = world.yaw;
+    $("walkHere").hidden = !view;
+    const label =
+      view === "gallery"
+        ? "Upper gallery"
+        : view
+          ? "Starbucks"
+          : world.deck.title;
+    $("zone").textContent = "D" + world.deck.number + " · " + label;
+    if (!view) world.pitch = clamp(world.pitch, 0.06, 1.08);
+  }
+  $("walkHere").onclick = () => {
+    setLookout(null);
+    canvas.focus();
+  };
   function arrive(stop) {
     back();
     $("notice").textContent = "";
@@ -121,6 +140,8 @@ export function setupShip(selected, storage, audio, motion) {
     world.pitch = 0.32;
     Object.assign(world.player, {
       openDoor: null,
+      upstairs: false,
+      elevation: 0,
       x: stop.x,
       y: 77,
       heading: world.yaw + Math.PI,
@@ -130,6 +151,7 @@ export function setupShip(selected, storage, audio, motion) {
     if (view) {
       world.yaw -= view[0];
       world.player.x -= stop.facing * view[1];
+      if (stop.name === "Starbucks") world.pitch = 0.13;
       world.player.heading = world.yaw + Math.PI;
     }
     if (
@@ -157,7 +179,7 @@ export function setupShip(selected, storage, audio, motion) {
           heading: i ? -2.4 : 0.74,
           stride: 0,
         }));
-    $("zone").textContent = "D" + deck.number + " · " + deck.title;
+    setLookout(stop.name === "Starbucks" ? "street" : null);
     save();
     audio.play("port");
   }
@@ -166,6 +188,7 @@ export function setupShip(selected, storage, audio, motion) {
     if (!world.visited.includes(world.location.id))
       world.visited.push(world.location.id);
     world.action = action;
+    if (action && world.lookout) setLookout(null);
     save();
     audio.play("snack");
     toast(msg);
@@ -512,6 +535,7 @@ export function setupShip(selected, storage, audio, motion) {
     if (inLobby(world.player)) return lobby();
     const s = world.location,
       { name, type, options } = s;
+    if (world.player.upstairs) return arrive(s);
     if (type === "room") {
       const p = world.player,
         depth = roomDepth(s, p);
@@ -558,6 +582,23 @@ export function setupShip(selected, storage, audio, motion) {
         button((type === "shop" ? "Collect " : "Order ") + item, () => {
           if (!world.items.includes(item)) world.items.push(item);
           finish(item + " added to your bag");
+        });
+      if (name === "Starbucks" && !world.lookout)
+        button("Look around Starbucks", () => arrive(s));
+      if (name === "Starbucks")
+        button("View from the upper gallery", () => {
+          back();
+          world.yaw = -0.64;
+          world.pitch = 0.51;
+          Object.assign(world.player, {
+            x: s.x - 7.5 * 20,
+            y: 77 + 7.4 * 10,
+            elevation: galleryHeight,
+            upstairs: true,
+            heading: world.yaw + Math.PI,
+          });
+          $("notice").textContent = "";
+          setLookout("gallery");
         });
       if (type === "bar") {
         sheet.querySelector("p").textContent += " Bag drinks are alcohol-free.";
@@ -649,6 +690,7 @@ export function setupShip(selected, storage, audio, motion) {
       world.action = Math.max(0, world.action - dt);
       let dx = Number(held.has("right")) - held.has("left"),
         dy = Number(held.has("down")) - held.has("up");
+      if (world.lookout && (dx || dy)) setLookout(null);
       world.yaw +=
         (Number(held.has("turnLeft")) - held.has("turnRight")) * dt * 2.35;
       const { yaw } = world;
@@ -667,14 +709,16 @@ export function setupShip(selected, storage, audio, motion) {
       for (const person of world.people)
         updateFriend(person, p, person.id === companion, dt);
       if (p.openDoor !== stop.id) p.openDoor = null;
-      const text = inLobby(p)
-        ? "Elevator & stairs"
-        : stop.type === "room" && roomDepth(stop, p) < 1.83
-          ? (p.openDoor === stop.id ? "Close" : "Open") + " · " + stop.name
-          : verbs[stop.type] +
-            " · " +
-            stop.name +
-            (deck.sections[stop.x / 430].length > 1 ? " · " + stop.side : "");
+      const text = p.upstairs
+        ? "Visit downstairs · " + stop.name
+        : inLobby(p)
+          ? "Elevator & stairs"
+          : stop.type === "room" && roomDepth(stop, p) < 1.83
+            ? (p.openDoor === stop.id ? "Close" : "Open") + " · " + stop.name
+            : verbs[stop.type] +
+              " · " +
+              stop.name +
+              (deck.sections[stop.x / 430].length > 1 ? " · " + stop.side : "");
       if ($("use").textContent !== text) $("use").textContent = text;
     }
     if (
@@ -714,7 +758,11 @@ export function setupShip(selected, storage, audio, motion) {
       return;
     }
     world.yaw -= (e.clientX - drag.x) * 0.008;
-    world.pitch = clamp(world.pitch + (e.clientY - drag.y) * 0.005, 0.06, 1.08);
+    world.pitch = clamp(
+      world.pitch + (e.clientY - drag.y) * 0.005,
+      world.lookout ? -1.45 : 0.06,
+      world.lookout ? 1.45 : 1.08,
+    );
     drag.x = e.clientX;
     drag.y = e.clientY;
   };
@@ -761,6 +809,7 @@ export function setupShip(selected, storage, audio, motion) {
   window.addEventListener("blur", clear);
   $("overview").onclick = () => {
     clear();
+    if (world.lookout) setLookout(null);
     world.overview = !world.overview;
     world.orbit = -0.59;
     world.tilt = 0.29;

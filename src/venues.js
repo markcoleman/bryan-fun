@@ -1,3 +1,4 @@
+import { facade, promenadeFinishes } from "./promenade-materials.js";
 import * as T from "three";
 import { fountain } from "./ship-light.js";
 import { landmark } from "./landmarks.js";
@@ -42,6 +43,7 @@ function panel(
   screen.position.set(x, y, z);
   screen.rotation.y = rotation;
   parent.add(screen);
+  return screen;
 }
 
 export const galleryVenues = new Map([
@@ -246,26 +248,103 @@ export function limeBar(g, { box, pole, ball, sign }) {
   }
 }
 
-export function promenade(g, { box, pole }, car) {
-  // Glass mezzanine, paired splayed columns and walnut handrail.
-  for (const side of [-1, 1]) {
-    const z = side * 7;
-    box(cream, 0, 4.85, z, 21.52, 0.3, 5.4);
-    box(0x83a4ab, 0, 5.4, side * 4.37, 21.51, 0.85, 0.064);
-    box(teak, 0, 5.87, side * 4.37, 21.51, 0.084, 0.09);
-    box(0xe8c591, 0, 4.65, side * 4.34, 21.51, 0.077, 0.11);
-    for (let j = -4; j <= 4; j++) {
-      const x = j * 2.42;
-      pole(0x987d66, x, 5.4, side * 4.34, 0.036, 0.93, 0.036);
-      if (j % 3 === 0) {
-        for (const dir of [-1, 1]) {
-          const strut = box(cream, x + dir * 0.55, 6.65, z, 0.22, 3.24, 0.48);
-          strut.rotation.z = -dir * 0.34;
-        }
+export function starbucks(g) {
+  const center = -1.75;
+  landmark(g, "StarbucksIsland", 0, 0, center).material =
+    promenadeFinishes().joinery;
+  landmark(g, "BakeryCase", -2.08, 1.22, center + 1.16, 0, 0.84);
+  landmark(g, "CoffeeBarista", -0.64, 0.07, center);
+  const { grille, roundel, flutes } = promenadeFinishes();
+  // Patterned, backlit lenses read from both the counter and the upper gallery.
+  const discs = new T.InstancedMesh(new T.CircleGeometry(1, 48), grille, 16);
+  const lens = new T.Object3D();
+  let i = 0;
+  for (const x of [-3.18, -1.06, 1.06, 3.18])
+    for (const dz of [-0.93, 0.93]) {
+      for (const h of [3.069, 3.207]) {
+        lens.rotation.x = h > 3.12 ? -PI / 2 : PI / 2;
+        lens.position.set(x, h, center + dz);
+        lens.scale.set(0.906, 0.828, 1);
+        lens.updateMatrix();
+        discs.setMatrixAt(i++, lens.matrix);
       }
     }
+  g.add(discs);
+  for (const side of [-1, 1]) {
+    panel(
+      g,
+      "Starbucks fascia",
+      (c) => {
+        c.fillStyle = "#005e43";
+        c.fillRect(0, 0, 768, 384);
+        c.fillStyle = "#fff9e9";
+        c.font = "bold 267px Arial";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("S T A R B U C K S", 384, 205, 699);
+      },
+      0,
+      3.1,
+      center + side * 1.927,
+      5.25,
+      0.5,
+      side < 0 ? PI : 0,
+    );
+    const cladding = new T.Mesh(new T.PlaneGeometry(7.35, 0.89), flutes);
+    cladding.rotation.y = side < 0 ? PI : 0;
+    cladding.position.set(0, 0.66, center + side * 1.75);
+    g.add(cladding);
+    for (const face of [-1, 1]) {
+      const badge = new T.Mesh(new T.CircleGeometry(0.57, 48), roundel);
+      badge.rotation.y = (face * PI) / 2;
+      badge.position.set(side * 4.23 + face * 0.022, 2.58, center);
+      g.add(badge);
+    }
   }
-  if (car) landmark(g, "PromenadeConvertible", 3.1, 0.02, 2.75, -0.22);
+}
+
+export function promenadeClub(g, stop, { box, pole }) {
+  const boleros = stop.name === "Boleros";
+  const x = -1 * stop.facing;
+  const depth = -5.82;
+  box(0x402e31, x, 2.15, depth - 0.15, 19.12, 4.3, 0.27);
+  facade(g, boleros ? 1 : 2, x, 2.16, depth, 19.04, 4.25);
+  // Keep the live venue's stage between the two seating groups.
+  const stageZ = depth + 1.16;
+  box(0x4d3548, x, 0.16, stageZ, 4.05, 0.32, 2.04);
+  box(0xd2a876, x, 0.285, stageZ + 1.02, 4.05, 0.048, 0.055);
+  const micX = x + 0.4;
+  pole(0x272b30, micX, 0.35, stageZ + 0.21, 0.23, 0.05, 0.23);
+  pole(0x848687, micX, 1.02, stageZ + 0.21, 0.022, 1.33, 0.022);
+  pole(0x282b30, micX, 1.75, stageZ + 0.2, 0.049, 0.19, 0.049).rotation.x =
+    -0.46;
+  for (const side of [-1, 1]) {
+    box(0x26282e, x + side * 1.65, 0.73, stageZ - 0.58, 0.54, 0.81, 0.43);
+    for (const y of [0.57, 0.89])
+      pole(
+        0x44474c,
+        x + side * 1.65,
+        y,
+        stageZ - 0.36,
+        0.155,
+        0.036,
+        0.155,
+      ).rotation.x = PI / 2;
+  }
+  for (const offset of [-7.5, -3.7, 3.7, 7.5]) {
+    const z = depth + 1.51;
+    pole(0x806858, x + offset, 0.44, z, 0.069, 0.87, 0.069);
+    pole(0xb99678, x + offset, 0.89, z, 0.52, 0.07, 0.52);
+    for (const side of [-1, 1])
+      landmark(
+        g,
+        "CafeChair",
+        x + offset + side * 0.87,
+        0,
+        z,
+        side * PI * 0.45,
+      );
+  }
 }
 
 export function cafeFront(g, { box, pole, sign }) {

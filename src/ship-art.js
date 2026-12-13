@@ -1,3 +1,5 @@
+import { createLookout, promenade } from "./promenade.js";
+import { inAtrium } from "./promenade-layout.js";
 import {
   furnishGalleryVenue,
   galleryVenues,
@@ -6,7 +8,8 @@ import {
   windjammer,
   livingWall,
   limeBar,
-  promenade,
+  starbucks,
+  promenadeClub,
   cafeFront,
   robotBar,
   diningRoom,
@@ -319,23 +322,30 @@ function batch(root, shadows = true) {
       !repeatedFurniture.has(o.geometry.name)
     )
       return;
-    if (!batches.has(o.geometry)) batches.set(o.geometry, []);
-    batches.get(o.geometry).push(o);
+    const key = o.material.userData.instanceFinish
+      ? o.geometry.uuid + o.material.uuid
+      : o.geometry;
+    if (!batches.has(key)) batches.set(key, []);
+    batches.get(key).push(o);
   });
-  for (const [primitive, objects] of batches) {
-    const painted = primitive.userData.landmark;
-    if (painted && objects.length === 1) continue;
+  for (const objects of batches.values()) {
+    const primitive = objects[0].geometry;
+    const shared =
+      primitive.userData.landmark ||
+      objects[0].material.userData.instanceFinish;
+    if (shared && objects.length === 1) continue;
     const instances = new T.InstancedMesh(
       primitive,
-      painted ? objects[0].material : new T.MeshLambertMaterial(),
+      shared ? objects[0].material : new T.MeshLambertMaterial(),
       objects.length,
     );
     const matrix = new T.Matrix4();
     objects.forEach((o, i) => {
       instances.setMatrixAt(i, matrix.multiplyMatrices(inverse, o.matrixWorld));
-      if (!painted) instances.setColorAt(i, o.material.color);
+      if (!shared) instances.setColorAt(i, o.material.color);
       o.removeFromParent();
     });
+    instances.userData.ownMaterial = !shared;
     instances.castShadow = instances.receiveShadow = shadows;
     root.add(instances);
   }
@@ -785,11 +795,13 @@ function buildStop(root, s, deck) {
     n = s.number,
     accent = [coral, mint, blue, 0xb64371][(s.x / 430) % 4];
   const inside = enclosed(n);
+  const atrium = inAtrium(deck, s.x);
   if (s.primary) {
     box(inside ? 0xbd7361 : 0xe2ac73, 0, -0.36, 0, 21.51, 0.7, 24);
-    flooring(section, inside, n === 8, n === 5);
+    flooring(section, inside, n === 8, atrium);
     for (const side of [-1, 1]) {
       if (s === deck.stops[0]) box(white, -10.65, 4, side * 8.6, 0.24, 8, 6.9);
+      if (atrium) continue;
       if (inside) {
         if (
           deck.sections[s.x / 430].some(
@@ -808,7 +820,7 @@ function buildStop(root, s, deck) {
       for (const y of [0.28, 0.68, 1.16])
         box(y > 1 ? wood : white, 0, y, z, 21.52, 0.074, 0.095);
     }
-    if (n === 5) promenade(section, { box, pole }, s.name === "Café Promenade");
+    if (atrium) promenade(section, { box, pole }, s, deck.promenade);
     if (s.x === deck.stops.at(-1).x && ![6, 15, 16].includes(n)) {
       box(
         white,
@@ -832,7 +844,7 @@ function buildStop(root, s, deck) {
   g = group(section, 0, 0, -2 * s.facing);
   if (s.facing === -1) g.rotation.y = PI;
   if ((n === 6 || n === 8) && s.primary) courtyard(section, s);
-  if (inside) {
+  if (inside && !atrium) {
     if (s.balcony) {
       // Recess the balcony into the hull, with solid partitions on both sides.
       box(white, 0, 6, -9.65, 21.5, 4, 0.45);
@@ -861,11 +873,16 @@ function buildStop(root, s, deck) {
     for (const side of [-1, 1])
       landmark(g, "ResortPalm", side * 9, 0, -6.2, side + s.x * 0.1);
   }
-  for (const a of [-1, 1]) {
-    pole(navy, 9.9 * a, 2.04, -0.97, 0.064, 4.1, 0.064);
-    glow(ball(white, 9.9 * a, 4.14, -0.97, 0.238, 0.294, 0.238), 3);
-  }
-  if (galleryVenues.has(s.name)) {
+  if (!atrium || s.name === "Café Promenade")
+    for (const a of [-1, 1]) {
+      pole(navy, 9.9 * a, 2.04, -0.97, 0.064, 4.1, 0.064);
+      glow(ball(white, 9.9 * a, 4.14, -0.97, 0.238, 0.294, 0.238), 3);
+    }
+  if (s.name === "Starbucks") {
+    starbucks(g);
+  } else if (s.name === "Boleros" || s.name === "Spotlight Karaoke") {
+    promenadeClub(g, s, { box, pole });
+  } else if (galleryVenues.has(s.name)) {
     furnishGalleryVenue(g, s.name, person);
   } else if (s.name === "Ultimate Abyss exit" || s.name === "Central Park") {
     // Landmarks above occupy the central space.
@@ -1062,21 +1079,6 @@ function buildStop(root, s, deck) {
         box(wood, 4, 1.56, -7.7, 2.5, 3.12, 0.28);
         ball(gold, 4.8, 1.42, -7.5, 0.11, 0.11, 0.11);
       }
-    } else if (s.name === "Spotlight Karaoke") {
-      box(0x48245c, 0, 0.24, -6.2, 12, 0.48, 3.44);
-      box(gold, 0, 0.41, -4.46, 12, 0.074, 0.08);
-      for (let j = -8; j <= 8; j++) {
-        pole(j % 2 ? 0x9c214d : 0xc73354, j * 0.76, 2.04, -7.41, 0.48, 4, 0.43);
-        glow(ball(gold, j * 0.68, 0.38, -4.36, 0.08, 0.08, 0.08), 0.86);
-      }
-      sign(g, "★  SPOTLIGHT  ★", 0, 2.34, -6.77, 6.7, 1.36, "#5b1857");
-      for (const side of [-1, 1]) {
-        box(navy, side * 4.85, 1.38, -5.22, 1.24, 1.88, 0.91);
-        for (const y of [0.98, 1.81]) {
-          ball(0x1c1529, side * 4.85, y, -4.75, 0.385, 0.385, 0.078);
-          ball(0x754473, side * 4.85, y, -4.674, 0.156, 0.156, 0.04);
-        }
-      }
     } else if (t === "game") {
       for (let j = -2; j <= 2; j++) {
         const x = j * 2.24;
@@ -1183,10 +1185,7 @@ function buildStop(root, s, deck) {
 }
 function release(root) {
   root.traverse((o) => {
-    if (o.isInstancedMesh) {
-      o.dispose();
-      if (!o.geometry.userData.landmark) o.material.dispose();
-    }
+    if (o.isInstancedMesh) o.dispose();
     if (o.material?.map && o.material.isMeshBasicMaterial) {
       o.material.map.dispose();
       o.material.dispose();
@@ -1209,7 +1208,7 @@ export async function createShip(canvas) {
   scene.fog = new T.FogExp2(0xb9eeff, 0.016);
   const updateLight = illuminate(scene, renderer);
   const ocean = water(scene, true);
-  let level, deck, cast, actors, hull;
+  let level, deck, cast, actors, hull, lookout;
   const segments = new Map();
   return function draw(world) {
     const { player: p, people, time, yaw, pitch } = world;
@@ -1227,6 +1226,10 @@ export async function createShip(canvas) {
       camera.aspect = w / h;
       camera.fov = w < h ? 72 : 59;
       camera.updateProjectionMatrix();
+    }
+    if (world.lookout && !world.overview) {
+      lookout ??= createLookout();
+      if (lookout(renderer, world, camera.aspect)) return;
     }
     if (level) level.visible = !world.overview;
     if (hull) hull.visible = world.overview;
@@ -1271,8 +1274,12 @@ export async function createShip(canvas) {
       renderer.render(scene, camera);
       return;
     }
-    scene.fog.density = enclosed(n) ? 0.003 : 0.006;
-    if (enclosed(n)) scene.fog.color.set(world.evening ? 0xb68477 : 0xffe7c0);
+    const onPromenade = inAtrium(world.deck, p.x);
+    scene.fog.density = onPromenade ? 0.012 : enclosed(n) ? 0.003 : 0.006;
+    if (enclosed(n))
+      scene.fog.color.set(
+        onPromenade ? 0x958d98 : world.evening ? 0xb68477 : 0xffe7c0,
+      );
     if (deck !== world.deck) {
       if (level) release(level);
       level = group(scene);
@@ -1283,7 +1290,9 @@ export async function createShip(canvas) {
     const pos = p.x / 20,
       z = (p.y - 77) / 10;
     for (const s of deck.stops) {
-      const inSight = Math.abs(p.x - s.x) <= 430 * 3.5;
+      // Keep the far deck shell and bulkheads in sight down the uninterrupted atrium.
+      const inSight =
+        Math.abs(p.x - s.x) <= 430 * 3.5 || (onPromenade && s.primary);
       let segment = segments.get(s);
       if (inSight && !segment) {
         segment = group(level);
@@ -1338,7 +1347,9 @@ export async function createShip(canvas) {
           : 0;
       g.position.set(
         x,
-        (swimming ? surface - 0.89 + 0.066 * sin(time * 4) : 0.05) +
+        (swimming
+          ? surface - 0.89 + 0.066 * sin(time * 4)
+          : (a.elevation ?? 0) + 0.05) +
           0.065 * Math.abs(phase) +
           (world.action && i === 0 ? 0.5 * Math.abs(sin(time * 7)) : 0),
         v,
@@ -1367,7 +1378,7 @@ export async function createShip(canvas) {
         g.rotation.y = seat.heading;
         shadow.visible = false;
       }
-      shadow.position.set(x, 0.014, v);
+      shadow.position.set(x, (a.elevation ?? 0) + 0.014, v);
       const riding =
         i === 0 && world.action > 0 && world.location.type === "ride";
       for (const { arm, leg, s } of limbs) {
@@ -1400,6 +1411,7 @@ export async function createShip(canvas) {
       [
         "Bionic Bar",
         "Café Promenade",
+        "Starbucks",
         "The Lime & Coconut",
         "Main Dining Room",
       ].includes(world.location.name);
@@ -1407,7 +1419,11 @@ export async function createShip(canvas) {
     for (let d = 0.35; d < dist; d += 0.16) {
       const x = p.x + 20 * sin(yaw) * d,
         y = p.y + 10 * cos(yaw) * d;
-      if (y < -30 || y > 184 || obstructed(deck, x, y, p.openDoor)) {
+      if (
+        y < -30 ||
+        y > 184 ||
+        obstructed(deck, x, y, p.openDoor, p.upstairs)
+      ) {
         dist = Math.max(0.08, d - 0.32);
         break;
       }
@@ -1416,20 +1432,25 @@ export async function createShip(canvas) {
       world.location.type === "room" &&
       roomDepth(world.location, p) > 1.8 &&
       Math.abs(p.x - world.location.x) < 145;
-    if (cabin) dist = 0.08;
+    if (cabin || (onPromenade && !world.action && !world.sip)) dist = 0.08;
     const close = dist < 1.1;
     actors[0].g.visible = !close;
     const height = close ? 1.76 : Math.min(3.72, 1.23 + dist * Math.tan(pitch));
-    camera.position.set(pos + sin(yaw) * dist, height, z + cos(yaw) * dist);
+    camera.position.set(
+      pos + sin(yaw) * dist,
+      height + (p.elevation ?? 0),
+      z + cos(yaw) * dist,
+    );
     camera.lookAt(
       pos - (close ? sin(yaw) : 0),
-      close
-        ? 1.76 - Math.tan(pitch - 0.17)
-        : world.location.name === "Ultimate Abyss exit"
-          ? 2.34
-          : scenic
-            ? 1.78
-            : 1.18,
+      (p.elevation ?? 0) +
+        (close
+          ? 1.76 - Math.tan(pitch - 0.17)
+          : world.location.name === "Ultimate Abyss exit"
+            ? 2.34
+            : scenic
+              ? 1.78
+              : 1.18),
       z - (close ? cos(yaw) : 0),
     );
     // Hide a friend only when standing between the camera and the player.

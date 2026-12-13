@@ -281,3 +281,47 @@ test("Boardwalk doorways and deck 16 approaches thread between the modeled fixtu
       assert.equal(solid(point), true, name + " fixture " + point);
   }
 });
+
+test("The Starbucks island has an open aisle on all four sides", () => {
+  const stop = stops.find((s) => s.name === "Starbucks"),
+    deck = deckOf(stop);
+  const blocked = (x, z) => obstructed(deck, stop.x + x * 20, 77 + z * 10);
+  assert.ok(blocked(0, -3.75));
+  for (const [x, z] of [
+    [0, 0],
+    [0, -6.1],
+    [-4.8, -3.75],
+    [4.8, -3.75],
+  ])
+    assert.equal(blocked(x, z), false);
+});
+
+test("The promenade stairs connect to the gallery through its rail opening and back to the floor", () => {
+  const stop = stops.find((s) => s.name === "Starbucks"),
+    deck = deckOf(stop);
+  const p = { x: stop.x - 8 * 20, y: 77 + 4.7 * 10, stride: 0 };
+  const move = (dx, dy, n) => {
+    for (let i = 0; i < n; i++) walk(p, deck, dx, dy, 1 / 120);
+  };
+  move(1, 0, 86);
+  assert.ok(p.upstairs && p.elevation > 2 && p.elevation < 2.5);
+  move(0, -1, 75);
+  assert.ok(p.y >= 77 + 3.65 * 10);
+  move(1, 0, 110);
+  assert.equal(p.elevation, 4.8);
+  move(0, 1, 79);
+  assert.ok(p.y > 77 + 7.8 * 10);
+  move(1, 0, 410);
+  assert.ok(p.x > stop.x + 430 && p.elevation === 4.8);
+  move(0, -1, 100);
+  assert.ok(p.y >= 77 + 5.87 * 10 && p.elevation === 4.8);
+  move(0, 1, 80);
+  move(-1, 0, 410);
+  move(0, -1, 135);
+  assert.ok(p.y >= 77 + 3.65 * 10 && p.y <= 77 + 5.75 * 10);
+  move(-1, 0, 220);
+  assert.equal(p.elevation, 0);
+  assert.equal(p.upstairs, false);
+  // Approaching a stair sideways from the lower floor cannot teleport to the landing.
+  assert.ok(obstructed(deck, stop.x, 77 + 4.7 * 10));
+});

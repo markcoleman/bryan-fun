@@ -7,7 +7,21 @@ const ellipse =
   (x, depth) =>
     ((x - cx) / rx) ** 2 + ((depth - cd) / rd) ** 2 < 1;
 
+// The club entrance and the patio tables face each other across the atrium.
+function clubPatio(center) {
+  return [
+    rect(center - 2.14, center + 2.14, 3.51, 5.85),
+    rect(center - 9.68, center + 9.68, 5.62, 6.17),
+    ...[-7.5, -3.7, 3.7, 7.5].map((offset) =>
+      rect(center + offset - 1.29, center + offset + 1.29, 3.79, 4.83),
+    ),
+  ];
+}
+
 const footprints = new Map([
+  ["Boleros", clubPatio(-1)],
+  ["Spotlight Karaoke", clubPatio(1)],
+  ["Starbucks", [rect(-4.27, 4.27, -0.13, 3.63)]],
   [
     "Johnny Rockets",
     [

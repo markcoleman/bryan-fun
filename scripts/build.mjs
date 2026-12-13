@@ -20,12 +20,20 @@ for (const name of ["index.html", "manifest.webmanifest", ".nojekyll"])
 await cp("src", join(out, "src"), {
   recursive: true,
   filter: (path) =>
-    !/(models|ports|surfaces|heads|deck|ship-light|ship-art|landmarks|venues)\.js$/.test(
+    !/(models|ports|surfaces|heads|deck|ship-light|ship-art|landmarks|promenade|promenade-materials|venues)\.js$/.test(
       path,
     ),
 });
 await mkdir(join(out, "assets/ship"), { recursive: true });
 await cp("assets/ship/wonder.glb", join(out, "assets/ship/wonder.glb"));
+await mkdir(join(out, "assets/ship/promenade"), { recursive: true });
+for (const name of await readdir("assets/ship/promenade")) {
+  if (name.endsWith(".webp"))
+    await cp(
+      join("assets/ship/promenade", name),
+      join(out, "assets/ship/promenade", name),
+    );
+}
 await cp("assets/plans", join(out, "assets/plans"), { recursive: true });
 await writeFile(
   join(out, "src/ship-art.js"),
