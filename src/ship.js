@@ -1,3 +1,4 @@
+import { promenadeBounds, gallerySurface, stairs } from "./promenade-layout.js";
 import { fixtureCollision } from "./venue-layouts.js";
 import { restoreParty } from "./tipsy.js";
 // Each row is a bow-to-stern section. Paired entries face each other.
@@ -216,7 +217,14 @@ export const decks = routes.map(([number, title, rows]) => {
       };
     }),
   );
-  return { number, title, sections, stops: sections.flat() };
+  const stops = sections.flat();
+  return {
+    number,
+    title,
+    sections,
+    stops,
+    promenade: number === 5 ? promenadeBounds(stops) : null,
+  };
 });
 export function nearby(deck, x, y, yaw = 0) {
   const row =
@@ -244,7 +252,20 @@ export function swimSurface(stop, x, y) {
   const cornerZ = Math.max(0, Math.abs(depth - 3.7) - (7.42 / 2 - 1.35));
   return cornerX * cornerX + cornerZ * cornerZ < 1.35 ** 2 ? 0.153 : null;
 }
-export function obstructed(deck, x, y, openDoor) {
+export function obstructed(deck, x, y, openDoor, upstairs = false) {
+  if (deck.promenade) {
+    const z = (y - 77) / 10;
+    const surface = gallerySurface(deck.promenade, x / 20, z, upstairs);
+    if (upstairs) return surface === null;
+    const u = x / 20 - deck.promenade.start;
+    if (
+      u >= stairs.foot &&
+      u <= stairs.end &&
+      z >= stairs.inner &&
+      z <= stairs.outer
+    )
+      return surface === null;
+  }
   if (x < -340 || x > deck.stops.at(-1).x + 190) return true;
   if (x < -204) return Math.abs(y - 77) > 44;
   const s = nearby(deck, x, y);
@@ -343,11 +364,18 @@ export function obstructed(deck, x, y, openDoor) {
 export function walk(player, deck, dx, dy, dt) {
   const k = (dt * 138) / Math.max(1, Math.hypot(dx, dy));
   let x = clamp(player.x + dx * k, -340, deck.stops.at(-1).x + 182);
-  if (obstructed(deck, x, player.y, player.openDoor)) x = player.x;
+  if (obstructed(deck, x, player.y, player.openDoor, player.upstairs))
+    x = player.x;
   const room = nearby(deck, x, player.y);
   const reach = room.balcony && roomDepth(room, player) > 6.14 ? 111 : 97;
   let y = clamp(player.y + dy * k * 0.5, 77 - reach, 77 + reach);
-  if (obstructed(deck, x, y, player.openDoor)) y = player.y;
+  if (obstructed(deck, x, y, player.openDoor, player.upstairs)) y = player.y;
+  if (deck.promenade) {
+    player.elevation =
+      gallerySurface(deck.promenade, x / 20, (y - 77) / 10, player.upstairs) ??
+      0;
+    player.upstairs = player.elevation > 0;
+  }
   player.stride += Math.hypot(x - player.x, (y - player.y) * 2);
   player.moving = x !== player.x || y !== player.y;
   Object.assign(player, { x, y });
